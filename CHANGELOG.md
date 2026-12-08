@@ -4,6 +4,21 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Stats panel is headed by the player's nickname
+- **Before:** pressing and holding a pin or card opened a stats panel
+  titled with the player's full `name`, while every pin, card and in-match
+  label shows `nickname || name`. For about 10% of the roster the nickname
+  isn't part of the name, so holding "Tortoise" opened a panel that said
+  only "Terry Pinn". This also made `tests/rival-formation-view.spec.js`
+  flaky. The rival XI is random, and whenever one of those players was
+  the first rival pin, the "hold opens their stats" check failed. The hold
+  gesture itself worked every time.
+- **Now** the panel is headed by the same label as the pin, followed by
+  the full name in brackets when the two differ. The rival-view test
+  checks against the held pin's own label, and a new test in
+  `tests/long-press-stats.spec.js` covers a nickname that isn't part of
+  the name on every run.
+
 ## Multiplayer finds the rival in seconds, not minutes
 - **Before:** after both players reloaded into the same room, it could
   take half a minute or more before they saw each other. Two browsers only
