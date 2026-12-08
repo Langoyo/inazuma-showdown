@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
-import { connectToRoom, getOrCreateRoomCode } from '../network/network.js';
+import { connectToRoom, getOrCreateRoomCode, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
+import { AccountController } from '../account/account.js';
+import { techniqueWords, rosterTechniqueNames } from '../account/guestName.js';
 import { NORMAL_ACTION_POWER, STAT_FIELD_FOR_TECH } from '../data/techniques.js';
 import { createPlayerStats, applyRosterPlayerToStats, canActivate, techniquesFor, NATIVE_STATS, statMul } from '../data/players.js';
 import { loadRoster, getPlayerById, getGames } from '../data/roster.js';
@@ -29,6 +31,9 @@ const GOAL_RUNOFF       = 170;
 const GOAL_DEPTH        = 90;
 // How long the full-time screen stays up before it drops back to the menu.
 // Where full time leaves a note for the page it reloads into (see _returnToMenu).
+// The last rival name typed in the multiplayer panel, so a reload (every
+// match ends in one) doesn't make you type it again.
+const LAST_RIVAL_KEY='inazuma-clone:last-rival:v1';
 const RESUME_KEY = 'inazuma-clone:resume:v1';
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const WAYPOINT_RADIUS   = 20;
@@ -667,6 +672,7 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('squad-pick-list').innerHTML='<p style="opacity:.8;font-size:12px;">Loading roster…</p>';
     loadRoster().then(data=>{
       this.rosterAll=data;
+      this.account.setWords(techniqueWords(rosterTechniqueNames(data)));
       this._refreshFilterOptions();
       // Several characters (Mark Evans, Axel Blaze...) show up once per game
       // they appeared in, as separate roster entries with their own stats —
@@ -685,8 +691,25 @@ export default class GameScene extends Phaser.Scene {
 
     document.getElementById('confirm-squad-btn').addEventListener('click',()=>this._confirmSquad());
     this.matter.world.on('collisionstart',ev=>this._collisions(ev));
+    this.account=new AccountController({
+      readProfile:()=>this._readProfile(),
+      replaceProfile:p=>{ this._writeProfileLocal(this._cleanProfile(p)); if(this._profileReady) this._refreshProfile(); },
+      cleanProfile:raw=>this._cleanProfile(raw),
+      onIdentity:()=>this._onIdentityChange(),
+    });
     this._initLandingAndModeFlow();
     this._initInfoIcons();
+  }
+
+  /** My name for other players, "Name#1234": the account's username or the
+   *  guest name, plus the tag that tells same-named players apart. Rivals
+   *  type this to play me. */
+  _myName(){ return this.account?.handle()||''; }
+  /** Sign-in state or name changed: every place that shows the name. */
+  _onIdentityChange(){
+    document.getElementById('mode-own-name').textContent=this._myName();
+    if(this._profileReady) this._refreshProfile();
+    this._renderNetStatus();
   }
 
   /** Every "ⓘ" icon in the app (static HTML, or injected later like the
@@ -765,13 +788,15 @@ export default class GameScene extends Phaser.Scene {
    *  player types a friend's code into the multiplayer join field instead
    *  of sharing their own. Only ever called pre-match, from the mode
    *  panel, so there's no in-progress game state to worry about losing. */
-  async _switchRoom(newCode){
-    try{ await this.net.room.leave(); }catch{}
+  _switchRoom(newCode,label=newCode){
+    // Not awaited: the new room is joined at once, so nothing that runs
+    // right after (the editor opening, its status line) sees the old one.
+    try{ this.net.room.leave()?.catch?.(()=>{}); }catch{}
     const params=new URLSearchParams(window.location.search);
     params.set('room',newCode);
     window.history.replaceState({},'',`${window.location.pathname}?${params}`);
     this.roomCode=newCode;
-    document.getElementById('room-code').textContent=newCode;
+    document.getElementById('room-code').textContent=label;
     this._connectNet(newCode);
   }
 
@@ -793,19 +818,33 @@ export default class GameScene extends Phaser.Scene {
       document.getElementById('mode-select-panel').style.display='none';
       document.getElementById('squad-editor-panel').style.display='flex';
     });
+    // Multiplayer by name: each player types the other's, and both land in
+    // roomForPair(me, rival) — the same P2P room either way round.
     document.getElementById('mode-multi-btn').addEventListener('click',()=>{
       document.getElementById('mode-multi-panel').style.display='block';
-      document.getElementById('mode-own-code').textContent=this.roomCode;
+      document.getElementById('mode-own-name').textContent=this._myName();
+      const input=document.getElementById('mode-rival-input');
+      if(!input.value){ try{ input.value=localStorage.getItem(LAST_RIVAL_KEY)||''; }catch{} }
+      document.getElementById('mode-multi-error').textContent='';
     });
-    document.getElementById('mode-copy-code-btn').addEventListener('click',async()=>{
-      const btn=document.getElementById('mode-copy-code-btn');
-      try{ await navigator.clipboard.writeText(this.roomCode); btn.textContent='✅ Copied'; }
+    document.getElementById('mode-copy-name-btn').addEventListener('click',async()=>{
+      const btn=document.getElementById('mode-copy-name-btn');
+      try{ await navigator.clipboard.writeText(this._myName()); btn.textContent='✅ Copied'; }
       catch{ btn.textContent='Copy failed'; }
       setTimeout(()=>{ btn.textContent='📋 Copy'; },1500);
     });
     document.getElementById('mode-multi-start-btn').addEventListener('click',async()=>{
-      const code=document.getElementById('mode-join-input').value.trim().toUpperCase();
-      if(code&&code!==this.roomCode) await this._switchRoom(code);
+      const rival=document.getElementById('mode-rival-input').value.trim().replace(/\s+/g,' ').replace(/\s*#\s*/,'#').slice(0,30);
+      const err=document.getElementById('mode-multi-error');
+      if(!rival){ err.textContent="Type your rival's name first."; return; }
+      if(!/^.+#\d{4}$/.test(rival)){ err.textContent="Add their number too, e.g. Crazy Tornado#3128."; return; }
+      if(normalizeName(rival)===normalizeName(this._myName())){ err.textContent="That's your own name — type your rival's."; return; }
+      err.textContent='';
+      try{ localStorage.setItem(LAST_RIVAL_KEY,rival); }catch{}
+      this.rivalPlayerName=rival;
+      const room=roomForPair(this._myName(),rival);
+      if(room!==this.roomCode) this._switchRoom(room,`vs ${rival}`);
+      else document.getElementById('room-code').textContent=`vs ${rival}`;
       this.uiMode='multiplayer';
       this._syncRoleFromNet();
       document.getElementById('mode-select-panel').style.display='none';
@@ -858,7 +897,7 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('tournament-panel').style.display='none';
     document.getElementById('story-panel').style.display='none';
     document.getElementById('mode-select-panel').style.display='flex';
-    document.getElementById('mode-own-code').textContent=this.roomCode;
+    document.getElementById('mode-own-name').textContent=this._myName();
     const hasActive=this.activeTournament&&!this.activeTournament.completedAt;
     document.getElementById('mode-tournament-btn').textContent=hasActive?'🏆 Continue Tournament':'🏆 Tournament';
     document.getElementById('mode-story-btn').textContent=(this.activeStory&&!this.activeStory.completedAt)?'📖 Continue Story':'📖 Story';
@@ -893,7 +932,8 @@ export default class GameScene extends Phaser.Scene {
     const noRivalTab=multi||this.uiMode==='tournament'||this.uiMode==='story';
     document.getElementById('squad-side-tabs').style.display=noRivalTab?'none':'flex';
     if(noRivalTab&&this.editSide==='rival') this._setEditSide('me');
-    if(multi) this._renderNetStatus(); else document.getElementById('squad-status').textContent='';
+    if(multi) this._renderNetStatus();
+    else { document.getElementById('squad-status').textContent=''; document.getElementById('mp-rival-banner').style.display='none'; }
     // No AI plays in multiplayer, so its difficulty has nothing to affect.
     // Tournaments and stories set theirs up front (and keep it for the whole
     // run), so the editor's own selector is for solo only.
@@ -1424,7 +1464,13 @@ export default class GameScene extends Phaser.Scene {
     try{ return this._cleanProfile(JSON.parse(localStorage.getItem(this._profileKey())||'null')); }
     catch{ return this._cleanProfile(null); }
   }
+  /** Saves to this browser and, when signed in, to the account too. */
   _writeProfile(profile){
+    if(!this._writeProfileLocal(profile)) return false;
+    this.account?.profileChanged(profile);
+    return true;
+  }
+  _writeProfileLocal(profile){
     try{ localStorage.setItem(this._profileKey(),JSON.stringify(profile)); return true; }
     catch(err){ this._profileStatus(`Couldn't save: ${err.message}`,true); return false; }
   }
@@ -1446,7 +1492,15 @@ export default class GameScene extends Phaser.Scene {
     try{ localStorage.removeItem(key); }catch{ /* harmless: the name check above stops a duplicate */ }
   }
   _refreshProfile(){
-    document.getElementById('profile-name').value=this._readProfile().playerName;
+    this._profileReady=true;
+    const nameEl=document.getElementById('profile-name');
+    const signedIn=!!this.account?.isSignedIn();
+    nameEl.value=this.account?.name()||this._readProfile().playerName;
+    // A username is changed from the account, not here.
+    nameEl.readOnly=signedIn;
+    document.getElementById('profile-account-text').textContent=signedIn
+      ?`${this._myName()} · saved to your account.`
+      :`${this._myName()} · saved in this browser — sign in to keep it on every device.`;
     this._profileStatus('');
     this._renderProfile();
   }
@@ -1541,10 +1595,11 @@ export default class GameScene extends Phaser.Scene {
     profile.squads=profile.squads.filter(x=>x.id!==id);
     if(this._writeProfile(profile)){ this._renderProfile(); this._profileStatus('Squad deleted'); }
   }
+  /** The name field: a guest's own name (a signed-in player's is their username). */
   _profileSetPlayerName(name){
-    const profile=this._readProfile();
-    profile.playerName=name.trim().slice(0,24);
-    this._writeProfile(profile);
+    if(this.account?.isSignedIn()) return;
+    if(name.trim()) this.account?.setGuestName(name);
+    else this._refreshProfile(); // emptied: put the name back
   }
   _profileDownload(){
     const blob=new Blob([JSON.stringify(this._readProfile(),null,2)],{type:'application/json'});
@@ -1569,7 +1624,8 @@ export default class GameScene extends Phaser.Scene {
       return;
     }
     const profile=this._readProfile();
-    if(incoming.playerName) profile.playerName=incoming.playerName;
+    // A signed-in player keeps their username; a guest takes the file's name.
+    if(incoming.playerName&&!this.account?.isSignedIn()){ profile.playerName=incoming.playerName; this.account?.setGuestName(incoming.playerName); }
     // Records can't be added together (re-importing your own backup would
     // double it), so the one with more matches behind it wins.
     if(incoming.record.played>profile.record.played) profile.record=incoming.record;
@@ -1579,7 +1635,7 @@ export default class GameScene extends Phaser.Scene {
       else profile.squads.push(s);
     });
     if(!this._writeProfile(this._cleanProfile(profile))) return;
-    document.getElementById('profile-name').value=profile.playerName;
+    document.getElementById('profile-name').value=this.account?.name()||profile.playerName;
     this._renderProfile();
     this._profileStatus(`Imported ${incoming.squads.length} squad(s)`);
   }
@@ -1669,7 +1725,7 @@ export default class GameScene extends Phaser.Scene {
    *  team-name field, falling back to the profile's player name. */
   _myTeamName(){
     const typed=document.getElementById('squad-team-name').value.trim();
-    return (typed||this._readProfile().playerName||'').slice(0,24);
+    return (typed||this.account?.name()||this._readProfile().playerName||'').slice(0,24);
   }
   _setScoreboardNames(nameA,nameB){
     document.getElementById('score-name-a').textContent=nameA||'';
@@ -2490,19 +2546,40 @@ export default class GameScene extends Phaser.Scene {
    *  start handshake stands on this side — connected or not, host or
    *  guest, whose squad has arrived where — so a match that won't start
    *  says which step is missing instead of just "waiting". */
+  /** The squad editor's "who am I playing" line: the rival's name once
+   *  they're connected, "waiting for…" until then. In a name room the only
+   *  other player who can be there is the one whose name made the room. */
+  _renderRivalBanner(banner,n){
+    const rival=this.rivalPlayerName||rivalInRoom(this.roomCode,this._myName());
+    banner.style.display='';
+    banner.classList.toggle('is-connected',n===1);
+    const main=document.createElement('span');
+    main.textContent=n===1?`👥 vs ${rival||'your rival'} — connected`
+      :n>1?'⚠ More than one other player is here'
+      :`⏳ Waiting for ${rival||'your rival'}…`;
+    const me=document.createElement('span');
+    me.className='mp-me'; me.textContent=`You are ${this._myName()}`;
+    banner.replaceChildren(main,me);
+  }
   _renderNetStatus(){
-    if(this.uiMode!=='multiplayer'||this.matchStarted) return;
+    const banner=document.getElementById('mp-rival-banner');
+    if(this.uiMode!=='multiplayer'){ banner.style.display='none'; return; }
+    if(this.matchStarted) return;
     const el=document.getElementById('squad-status');
     const n=this.net.peerCount?.()??(this.net.hasPeer()?1:0);
+    this._renderRivalBanner(banner,n);
     let text;
-    if(n>1) text=`⚠ There are ${n} other players in room ${this.roomCode} — close extra tabs or use a new code.`;
+    const rival=this.rivalPlayerName||rivalInRoom(this.roomCode,this._myName());
+    if(n>1) text=`⚠ There are ${n} other players in this match — close extra tabs, or check you both typed the right names.`;
     else if(!n){
       // While nobody's connected it's re-announcing to the trackers every
       // few seconds (network/fastTorrent.js); a ticking counter shows it's
       // still looking rather than stuck. Refreshes itself once a second
       // until the rival turns up or the editor is left.
       const secs=this.net.searchingFor?.();
-      text=`Not connected yet — share code ${this.roomCode}`+(secs!=null?` · looking for your rival… ${secs}s`:'');
+      // Who and "you are…" are in the banner above (_renderRivalBanner).
+      const who=rival?`waiting for ${rival}`:`share code ${this.roomCode}`;
+      text=`Not connected yet — ${who}`+(secs!=null?` · looking for your rival… ${secs}s`:'');
       if(!this._netStatusTick) this._netStatusTick=setTimeout(()=>{ this._netStatusTick=null; this._renderNetStatus(); },1000);
     }
     else {
@@ -4886,7 +4963,11 @@ export default class GameScene extends Phaser.Scene {
       if(resume) sessionStorage.setItem(RESUME_KEY,JSON.stringify(resume));
       else sessionStorage.removeItem(RESUME_KEY);
     }catch{ /* storage blocked: falls back to the plain menu */ }
-    window.location.reload();
+    // The result was just written to the profile; give the account's copy a
+    // moment to be saved before the page goes.
+    const reload=()=>window.location.reload();
+    if(this.account?.isSignedIn()) this.account.flush().then(reload,reload);
+    else reload();
   }
   /** Same two squads, same settings, straight into a new match after the reload. */
   _rematch(){

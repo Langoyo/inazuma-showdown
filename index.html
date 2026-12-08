@@ -393,6 +393,34 @@
     .profile-file-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .profile-empty { font-size: 11px; opacity: 0.6; }
     #profile-status { font-size: 11px; color: var(--green); min-height: 14px; }
+    #profile-account-line { font-size: 11px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* ---- account panel (src/account/account.js) */
+    #account-modal {
+      position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    #account-modal .account-card {
+      background: var(--panel); border: 4px solid #000; padding: 18px; position: relative;
+      width: 100%; max-width: 360px; max-height: 90vh; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px; font-size: 12px;
+    }
+    #account-modal h2 { margin: 0; font-size: 14px; text-align: left; }
+    #account-modal input { width: 100%; box-sizing: border-box; }
+    #account-modal .account-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #account-modal .account-row > .nes-btn:not(.is-compact) { flex: 1 1 auto; }
+    #account-modal .account-or { text-align: center; opacity: 0.7; font-size: 11px; }
+    #account-modal .account-hint { font-size: 11px; opacity: 0.75; line-height: 1.5; margin: 0; }
+    #account-close { position: absolute; top: 8px; right: 8px; }
+    #account-reset-btn { background: none; border: none; color: var(--white); text-decoration: underline; font-size: 11px; cursor: pointer; padding: 0; align-self: flex-start; }
+    #account-msg { font-size: 11px; color: var(--green); min-height: 14px; line-height: 1.5; }
+    #account-msg.is-error { color: var(--red); }
+    .account-open-btn.landing-corner { position: absolute; top: 10px; left: 10px; }
+
+    /* ---- support footer */
+    .kofi-footer { margin-top: 28px; font-size: 11px; text-align: center; }
+    .kofi-footer a { color: var(--white); opacity: 0.85; }
+    .kofi-footer a:hover { opacity: 1; }
     #profile-status.is-error { color: var(--red); }
 
     /* ---- topological squad editor */
@@ -599,6 +627,12 @@
 
     #confirm-squad-btn { padding: 10px 24px; font-size: 14px; }
     #squad-status { font-size: 13px; opacity: 0.9; }
+    #mp-rival-banner {
+      font-size: 13px; padding: 6px 12px; margin: 4px 0 2px; border: 3px solid #000;
+      background: var(--panel-2); text-align: center; max-width: 100%; overflow-wrap: anywhere;
+    }
+    #mp-rival-banner.is-connected { background: var(--green); color: #000; }
+    #mp-rival-banner .mp-me { opacity: 0.75; font-size: 11px; display: block; }
 
     /* ---- avatar util */
     .av { display: inline-flex; align-items: center; justify-content: center; font-weight: bold; color: rgba(0,0,0,0.8); }
@@ -630,6 +664,47 @@
       <h2 id="info-modal-title"></h2>
       <p id="info-modal-body"></p>
       <button id="info-modal-close" class="nes-btn is-primary" style="display:block;margin:0 auto;">Got it</button>
+    </div>
+  </div>
+  <!-- Account: sign in / guest name. Sections show per state (data-when),
+       driven by src/account/account.js. -->
+  <div id="account-modal">
+    <div class="account-card">
+      <button id="account-close" class="nes-btn is-compact" type="button" title="Close">×</button>
+      <h2>👤 Account</h2>
+      <div data-when="loading">Loading…</div>
+      <div data-when="unavailable signedOut" class="account-row">
+        Playing as guest: <b><span id="account-guest-name"></span><span id="account-guest-tag" style="opacity:.7"></span></b>
+        <button id="account-reroll-btn" class="nes-btn is-compact" type="button" title="Another name">🎲</button>
+      </div>
+      <p data-when="unavailable" class="account-hint">Accounts aren't set up on this site yet, so your name, squads and record stay in this browser.</p>
+      <div data-when="signedOut" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="account-hint">An account keeps your name, saved squads and record on every device. The first time you sign in, this browser's profile is moved into it.</p>
+        <button id="account-google-btn" class="nes-btn is-primary" type="button">Continue with Google</button>
+        <div class="account-or">— or with email —</div>
+        <input id="account-email" type="email" class="pixel-select" placeholder="Email" autocomplete="email" />
+        <input id="account-password" type="password" class="pixel-select" placeholder="Password" autocomplete="current-password" />
+        <div class="account-row">
+          <button id="account-signin-btn" class="nes-btn is-success" type="button">Sign in</button>
+          <button id="account-signup-btn" class="nes-btn" type="button">Create account</button>
+        </div>
+        <button id="account-reset-btn" type="button">Forgot password?</button>
+      </div>
+      <div data-when="needsUsername" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="account-hint">Pick your username — 3–16 letters, numbers or _. You also get a 4-digit number, like Mark#3128, so rivals can find you even if others share the name.</p>
+        <input id="account-username" type="text" class="pixel-select" maxlength="16" placeholder="Username" autocomplete="username" />
+        <div class="account-row">
+          <button id="account-username-btn" class="nes-btn is-primary" type="button">Save username</button>
+          <button id="account-username-signout-btn" class="nes-btn" type="button">Sign out</button>
+        </div>
+      </div>
+      <div data-when="signedIn" style="display:flex;flex-direction:column;gap:10px;">
+        <div>Signed in as <b id="account-username-label"></b></div>
+        <div id="account-email-label" class="account-hint"></div>
+        <p class="account-hint">Your squads and record are saved to your account.</p>
+        <button id="account-signout-btn" class="nes-btn" type="button">Sign out</button>
+      </div>
+      <div id="account-msg"></div>
     </div>
   </div>
   <div id="game-container"></div>
@@ -700,6 +775,8 @@
     <div id="landing-logo">🏆</div>
     <h1 id="landing-title" style="font-size:22px;line-height:1.5;margin-bottom:26px;">Inazuma Showdown</h1>
     <button id="landing-play-btn" class="nes-btn is-primary" style="font-size:16px;padding:12px 34px;">▶ Play</button>
+    <button class="nes-btn is-compact account-open-btn landing-corner" type="button">👤 Guest</button>
+    <footer class="kofi-footer"><a href="https://ko-fi.com/srcocotero" target="_blank" rel="noopener">☕ Support the game on Ko-fi</a></footer>
   </div>
 
   <!-- ===================== MODE SELECT ===================== -->
@@ -713,27 +790,32 @@
     </div>
     <div id="mode-multi-panel" style="display:none;max-width:380px;">
       <p style="font-size:11px;opacity:0.75;margin-bottom:14px;">
-        Share your code with the other player, or enter theirs below to join their room instead.
+        Tell your rival your name and number, and type theirs below — when you've both done it, you meet in the same match.
       </p>
       <div style="margin-bottom:16px;">
-        <div style="font-size:12px;margin-bottom:4px;">Your code:</div>
-        <div style="display:flex;gap:6px;justify-content:center;align-items:center;">
-          <span id="mode-own-code" style="font-family:'Jersey 10','Silkscreen',monospace;font-size:20px;letter-spacing:3px;background:var(--panel-2);border:3px solid #000;padding:6px 14px;">-</span>
-          <button id="mode-copy-code-btn" class="nes-btn is-compact" type="button">📋 Copy</button>
+        <div style="font-size:12px;margin-bottom:4px;">Your name:</div>
+        <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;">
+          <span id="mode-own-name" style="font-family:'Jersey 10','Silkscreen',monospace;font-size:20px;background:var(--panel-2);border:3px solid #000;padding:6px 14px;">-</span>
+          <button id="mode-copy-name-btn" class="nes-btn is-compact" type="button">📋 Copy</button>
+          <button class="nes-btn is-compact account-open-btn" type="button">👤 Guest</button>
         </div>
       </div>
       <div style="margin-bottom:16px;">
-        <label style="font-size:12px;display:block;margin-bottom:4px;">Join a code:</label>
-        <input id="mode-join-input" class="pixel-select" style="text-transform:uppercase;width:140px;text-align:center;" maxlength="8" placeholder="e.g. AB12C">
+        <label for="mode-rival-input" style="font-size:12px;display:block;margin-bottom:4px;">Your rival's name:</label>
+        <input id="mode-rival-input" class="pixel-select" style="width:220px;text-align:center;" maxlength="24" placeholder="e.g. Crazy Tornado#3128" autocomplete="off">
+        <div id="mode-multi-error" style="font-size:11px;color:var(--red);min-height:14px;margin-top:6px;"></div>
       </div>
       <button id="mode-multi-start-btn" class="nes-btn is-primary">Continue ▶</button>
     </div>
+    <footer class="kofi-footer"><a href="https://ko-fi.com/srcocotero" target="_blank" rel="noopener">☕ Support the game on Ko-fi</a></footer>
   </div>
 
   <!-- ===================== SQUAD EDITOR (team select) ===================== -->
   <div id="squad-editor-panel" class="panel-overlay">
     <button id="squad-back-btn" class="nes-btn is-compact" type="button" style="align-self:flex-start;">← Menu</button>
 
+    <!-- Multiplayer only: who you're about to play, or that they haven't arrived yet. -->
+    <div id="mp-rival-banner" style="display:none;"></div>
     <h2 style="margin-bottom:10px;">Build your squad <span class="info-icon" data-info-title="Building your squad" data-info-body="Tap a player from the list, then tap a pitch or bench spot to place them there — works on an occupied spot too, and bumps whoever was there to the bench (or drops them if the bench is full). Tap two pitch/bench players to swap them instead. Press and hold any player to see their stats. Bench holds up to 5.">ⓘ</span></h2>
 
     <!-- Switch between editing your own squad and the rival's (solo vs AI only —
@@ -868,7 +950,8 @@
       <details id="profile-section">
         <summary>👤 Profile</summary>
         <div class="profile-body">
-          <div class="profile-hint">Saved in this browser. Download it to back it up or move it to another device; you can edit the file by hand and import it back.</div>
+          <div id="profile-account-line"><span id="profile-account-text"></span><button class="nes-btn is-compact account-open-btn" type="button">👤 Guest</button></div>
+          <div class="profile-hint">You can also download it as a file, edit it by hand and import it back.</div>
           <label class="profile-field">Your name
             <input id="profile-name" type="text" class="pixel-select" maxlength="24" placeholder="Player name" />
           </label>

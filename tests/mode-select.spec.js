@@ -26,7 +26,7 @@ test.describe('landing page and mode select', () => {
     await expect(page.locator('#half-length-row')).toBeVisible();
   });
 
-  test('multiplayer mode shows your own room code and hides the rival tab', async ({ page }) => {
+  test('multiplayer shows your name, asks for the rival\'s, and both orders meet in one room', async ({ page }) => {
     await page.goto('/');
     await page.waitForFunction(
       () => document.querySelectorAll('#squad-pick-list .pick-card').length > 0,
@@ -36,16 +36,50 @@ test.describe('landing page and mode select', () => {
     await page.click('#mode-multi-btn');
 
     await expect(page.locator('#mode-multi-panel')).toBeVisible();
-    const roomCode = await page.evaluate(() => window.__scene.roomCode);
-    await expect(page.locator('#mode-own-code')).toHaveText(roomCode);
+    const myName = await page.evaluate(() => window.__scene._myName());
+    expect(myName).toMatch(/^\S+ \S+#\d{4}$/); // a generated guest name: two words and a tag
+    await expect(page.locator('#mode-own-name')).toHaveText(myName);
 
-    // Leaving the join field empty and continuing keeps using your own code
-    // (the room you're sharing), rather than treating it as an error.
+    // No rival typed, or your own name: it says so and stays put.
+    await page.click('#mode-multi-start-btn');
+    await expect(page.locator('#mode-multi-error')).toContainText("rival's name");
+    await page.fill('#mode-rival-input', myName.toUpperCase());
+    await page.click('#mode-multi-start-btn');
+    await expect(page.locator('#mode-multi-error')).toContainText('your own name');
+    await expect(page.locator('#squad-editor-panel')).toBeHidden();
+
+    // A name without its number isn't enough: same-named players are told apart by it.
+    await page.fill('#mode-rival-input', 'Shadow Fang');
+    await page.click('#mode-multi-start-btn');
+    await expect(page.locator('#mode-multi-error')).toContainText('number');
+
+    await page.fill('#mode-rival-input', '  Shadow   Fang # 2211 ');
     await page.click('#mode-multi-start-btn');
     await expect(page.locator('#squad-editor-panel')).toBeVisible();
     await expect(page.locator('#squad-side-tabs')).toBeHidden();
-    expect(await page.evaluate(() => window.__scene.roomCode)).toBe(roomCode);
+    const r = await page.evaluate(async (me) => {
+      const { roomForPair } = await import('/src/network/network.js');
+      return { room: window.__scene.roomCode, theirs: roomForPair('SHADOW fang#2211', me), label: document.getElementById('room-code').textContent };
+    }, myName);
+    expect(r.room).toBe(r.theirs); // the rival typing my name lands here too
+    expect(r.label).toBe('vs Shadow Fang#2211');
     expect(await page.evaluate(() => window.__scene.uiMode)).toBe('multiplayer');
+    await expect(page.locator('#squad-status')).toContainText('Not connected yet — waiting for Shadow Fang#2211');
+    // The editor says who you're about to play, and who you are.
+    await expect(page.locator('#mp-rival-banner')).toContainText('⏳ Waiting for Shadow Fang#2211…');
+    await expect(page.locator('#mp-rival-banner')).toContainText(`You are ${myName}`);
+    await page.evaluate(() => { const s = window.__scene; s.net.hasPeer = () => true; s.net.peerCount = () => 1; s._renderNetStatus(); });
+    await expect(page.locator('#mp-rival-banner')).toHaveText(/👥 vs Shadow Fang#2211 — connected/);
+    await expect(page.locator('#mp-rival-banner')).toHaveClass(/is-connected/);
+
+    // The rival's name is remembered for the next visit (every match ends in a reload).
+    await page.click('#squad-back-btn');
+    await page.reload();
+    await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
+    await page.click('#landing-play-btn');
+    await page.click('#mode-multi-btn');
+    await expect(page.locator('#mode-rival-input')).toHaveValue('Shadow Fang#2211');
+    expect(await page.evaluate(() => window.__scene._myName())).toBe(myName);
   });
 
   test('multiplayer hides AI difficulty entirely, and half length only for the host', async ({ page }) => {
@@ -56,6 +90,7 @@ test.describe('landing page and mode select', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
 
     // No AI plays in multiplayer, so its difficulty has nothing to affect.
@@ -140,6 +175,7 @@ test.describe('back from the squad editor to the menu', () => {
   test('backing out after confirming in multiplayer withdraws the squad and re-enables Confirm', async ({ page }) => {
     await toModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.evaluate(() => {
@@ -163,6 +199,7 @@ test.describe('back from the squad editor to the menu', () => {
     await expect(page.locator('#mode-select-panel')).toBeVisible();
 
     // Coming back, the squad is intact and can be confirmed again.
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await expect(page.locator('#confirm-squad-btn')).toBeEnabled();
   });
@@ -170,6 +207,7 @@ test.describe('back from the squad editor to the menu', () => {
   test('an opponent retracting their squad clears it, so the match cannot start against them', async ({ page }) => {
     await toModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.evaluate(() => {

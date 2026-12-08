@@ -4,6 +4,44 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Accounts, names instead of room codes, a Ko-fi link
+- **Accounts (Firebase, optional).** Sign in with Google or email and pick
+  a username. Your saved squads, career record and trophies are then kept
+  in your account and follow you to any device.
+  - The first time you sign in, this browser's profile is moved into the
+    account. After that, signing in loads the account's profile.
+  - Every change to the profile is saved to both this browser and the
+    account. Before the reload that ends a match, the page waits briefly
+    for the account save.
+  - Only the profile is stored in Firebase. Multiplayer still runs peer to
+    peer, exactly as before.
+  - Without Firebase settings (`.env.local`, see `.env.example`), accounts
+    are unavailable and everything works as before.
+  - `firestore.rules` lets each player read and write only their own
+    profile, and a name+number can only be claimed once.
+  - Deploy from your PC with `npm run deploy` (Firebase Hosting + rules).
+    Netlify previews stay; see the README.
+- **Everyone is `Name#1234`, Discord style.** The number tells apart
+  players with the same name.
+  - Guests get a name made from supertechnique words (the first word of
+    one technique and the last of another, e.g. "Spider Veil"), a random
+    number, and 🎲 to roll another name.
+  - On sign-up you keep your guest number if that name+number is free.
+- **Multiplayer by name instead of room codes.** Each player types the
+  other's name and number; the pair makes the room (`roomForPair`), so
+  both land in it whichever way round.
+  - The last rival you typed is filled in next time.
+  - Typing no number, or your own name, is caught before joining.
+- **The squad editor shows who you're playing:** "⏳ Waiting for Shadow
+  Fang#2211…" until they connect, then "👥 vs Shadow Fang#2211 —
+  connected", with "You are …" underneath.
+- **Ko-fi:** a "☕ Support the game on Ko-fi" link at the bottom of the
+  home and mode screens.
+- Tests: `accounts.spec.js` (an in-memory stand-in for Firebase: first
+  sign-in upload, a taken name, the account profile on sign-in, saving,
+  sign-out, guest names, the footer); `mode-select.spec.js` (names, the
+  shared room, the banner); the multiplayer specs now type a rival's name.
+
 ## Multiplayer finds the rival in seconds, not minutes
 - **Before:** after both players reloaded into the same room, it could
   take half a minute or more before they saw each other. Two browsers only

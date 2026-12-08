@@ -17,6 +17,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     expect(await page.evaluate(() => window.__scene.uiMode)).toBe('multiplayer');
     expect(await page.evaluate(() => window.__scene.net.hasPeer())).toBe(false);
@@ -26,7 +27,7 @@ test.describe('multiplayer squad-confirm race', () => {
     await page.waitForTimeout(200);
 
     expect(await page.evaluate(() => window.__scene.matchStarted)).toBe(false);
-    await expect(page.locator('#squad-status')).toContainText('Not connected yet — share code');
+    await expect(page.locator('#squad-status')).toContainText('Not connected yet — waiting for Test Rival#0001');
   });
 
   test('once the real peer’s squad is known, the match starts with it — not a generated AI squad', async ({ page }) => {
@@ -37,6 +38,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.click('#confirm-squad-btn');
@@ -76,6 +78,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.click('#confirm-squad-btn');
@@ -106,6 +109,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
 
@@ -193,6 +197,7 @@ test.describe('connection status line and squad receipts', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate(({ host, peers }) => {
       const s = window.__scene;
@@ -207,7 +212,7 @@ test.describe('connection status line and squad receipts', () => {
   }
   test('an extra tab in the room is called out instead of silently confusing who is host', async ({ page }) => {
     await multiWithPeer(page, { peers: 2 });
-    await expect(page.locator('#squad-status')).toContainText('There are 2 other players in room');
+    await expect(page.locator('#squad-status')).toContainText("There are 2 other players in this match");
   });
 
   test('host: shows what has arrived, acknowledges the guest\'s squad, and starts', async ({ page }) => {
@@ -290,6 +295,7 @@ test.describe('only Multiplayer plays over the network', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate(() => {
       const s = window.__scene;
@@ -362,6 +368,7 @@ test.describe('looking for the rival', () => {
   test('multiplayer starts out searching and the status line counts the seconds', async ({ page }) => {
     await waitForRosterAtModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     const r = await page.evaluate(async () => {
       const m = await import('/src/network/fastTorrent.js');
@@ -380,6 +387,7 @@ test.describe('looking for the rival', () => {
   test('setSearching flips the pace and searchingFor reports null once not searching', async ({ page }) => {
     await waitForRosterAtModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     const r = await page.evaluate(async () => {
       const m = await import('/src/network/fastTorrent.js');
@@ -403,6 +411,7 @@ test.describe('guest responsiveness', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate((host) => {
       const s = window.__scene;

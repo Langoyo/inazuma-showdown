@@ -15,9 +15,12 @@ npm run dev
 
 This opens the game at `http://localhost:5173`. To try it with two people:
 
-1. Open that URL, copy the `?room=XXXXX` that appears in the address bar
-   and share it with the other player.
-2. The other player opens the exact same URL (with the same `room=`).
+1. Both open the site and choose **👥 Multiplayer**. Each of you sees your
+   own name with a 4-digit number, like `Spider Veil#2169` (a guest name
+   made from supertechnique words, or your username if you're signed in).
+2. Each of you types the *other's* name and number and presses Continue.
+   You both land in the same room (the pair of names makes it; no server
+   is involved).
 3. As soon as the two browsers connect over WebRTC, one of them
    automatically becomes the "host" (the one who simulates the match
    physics) and the other the "client" (who only sends their movement
@@ -26,6 +29,61 @@ This opens the game at `http://localhost:5173`. To try it with two people:
 You can also try it solo by opening the URL in two tabs, or on your
 computer plus your phone (using the local IP, thanks to `host: true` in
 `vite.config.js`).
+
+## Accounts and deploying (Firebase)
+
+Accounts are optional: without Firebase settings the game runs exactly the
+same, with every player a guest and the profile kept in the browser. With
+them, players can sign in with Google or email, pick a username
+(`Name#1234`), and their saved squads, record and trophies follow them to
+any device. Only the profile lives in Firebase; multiplayer still runs peer
+to peer.
+
+What's where:
+- `src/account/` — sign-in, the account panel, profile sync, guest names.
+- `firestore.rules` — who may read and write what (each player only their
+  own profile; a username+number can only be claimed once).
+- `firebase.json` / `.firebaserc` — hosting (the built `dist/`) and rules.
+- `.env.example` — the settings the site needs; your real values go in
+  `.env.local`, which is gitignored.
+
+One-time setup:
+1. In the [Firebase console](https://console.firebase.google.com/) create a
+   project (the free Spark plan is enough), then:
+   - **Authentication → Sign-in method:** enable *Google* and
+     *Email/Password*.
+   - **Firestore Database:** create it (production mode; the rules come
+     from this repo).
+   - **Project settings → Your apps:** add a *Web app* and copy its config.
+2. Copy `.env.example` to `.env.local` and fill in the four values.
+3. Put your project id in `.firebaserc` (replacing
+   `your-firebase-project-id`).
+4. `npx firebase login` (once per computer).
+
+Deploying, from your PC:
+
+```bash
+npm run deploy        # builds, then uploads the site and firestore.rules
+npm run deploy:rules  # just the rules
+```
+
+The site is then at `https://<project-id>.web.app`. If you add your own
+domain, also add it under Authentication → Settings → Authorized domains,
+or Google sign-in won't work there.
+
+Netlify PR previews keep working: add the same four `VITE_FIREBASE_*`
+values under the Netlify site's *Environment variables* (without them a
+preview simply runs without accounts). Email sign-in works on previews;
+Google sign-in doesn't, because Firebase only allows it on listed domains
+and each preview has its own address.
+
+The Firebase config values aren't secret — they end up in the public site
+bundle, as on any Firebase site. What protects the data is
+`firestore.rules`. To check the rules after deploying, use the console's
+**Firestore → Rules → Rules Playground**: a signed-in user reading
+`users/<their uid>` is allowed, reading `users/<someone else>` is denied,
+and creating `usernames/mark#3128` with `{uid: <their uid>}` is allowed only
+while it doesn't exist.
 
 ## Running the tests
 
