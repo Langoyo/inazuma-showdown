@@ -56,16 +56,19 @@ test.describe('team panel — rival formation view', () => {
       expect(await panelOpen()).toBe(false);
     }
     // Holding opens that player's stats, still without arming a selection.
-    const rosterId = await pin.getAttribute('data-roster-id');
+    // The panel is checked against the label on the pin you held: it's
+    // what you see, and it's the nickname, which for ~10% of the roster
+    // isn't part of the full name (the rival XI is random, so this used to
+    // fail whenever one of those landed in the first slot).
+    const pinLabel = (await pin.locator('.pin-name').textContent()).trim();
     const hold = async (loc, ms = 650) => {
       const box = await loc.boundingBox();
       await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
       await page.mouse.down(); await page.waitForTimeout(ms); await page.mouse.up();
     };
     await hold(pin);
-    await page.waitForTimeout(150);
-    expect(await panelOpen()).toBe(true);
-    await expect(page.locator('#player-stat-panel')).toContainText(await page.evaluate((id) => { const p = window.__scene.rosterAll.find((r) => r.id === id); return p.nickname || p.name; }, rosterId));
+    await expect.poll(panelOpen).toBe(true);
+    await expect(page.locator('#player-stat-panel')).toContainText(pinLabel);
     expect(await page.evaluate(() => window.__scene.subSel)).toBeNull();
     await expect(page.locator('#sub-panel-state')).toContainText('Press and hold');
     // A hold that wanders off the pin (a scroll) opens nothing.
