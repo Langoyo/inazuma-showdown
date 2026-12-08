@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { connectToRoom, getOrCreateRoomCode, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
 import { AccountController } from '../account/account.js';
+import { t as tr, getLanguage, setLanguage, LANGUAGES } from '../i18n/index.js';
 import { techniqueWords, rosterTechniqueNames } from '../account/guestName.js';
 import { NORMAL_ACTION_POWER, STAT_FIELD_FOR_TECH } from '../data/techniques.js';
 import { createPlayerStats, applyRosterPlayerToStats, canActivate, techniquesFor, NATIVE_STATS, statMul } from '../data/players.js';
@@ -670,7 +671,7 @@ export default class GameScene extends Phaser.Scene {
 
     // Roster load → squad editor
     this.rosterAll=[];
-    document.getElementById('squad-pick-list').innerHTML='<p style="opacity:.8;font-size:12px;">Loading roster…</p>';
+    document.getElementById('squad-pick-list').innerHTML=`<p style="opacity:.8;font-size:12px;">${tr('Loading roster…')}</p>`;
     loadRoster().then(data=>{
       this.rosterAll=data;
       this.account.setWords(techniqueWords(rosterTechniqueNames(data)));
@@ -684,7 +685,7 @@ export default class GameScene extends Phaser.Scene {
       this.duplicateNames=new Set([...seen].filter(([,n])=>n>1).map(([name])=>name));
       this._initSquadEditor();
     }).catch(err=>{
-      document.getElementById('squad-pick-list').innerHTML=`<p style="color:#f88">Couldn't load roster.<br>${err.message}</p>`;
+      document.getElementById('squad-pick-list').innerHTML=`<p style="color:#f88">${tr("Couldn't load roster.")}<br>${err.message}</p>`;
       // Nothing can be resumed without it: give the landing page its Play button back.
       document.getElementById('landing-resume-note')?.remove();
       document.getElementById('landing-play-btn').style.display='';
@@ -697,11 +698,30 @@ export default class GameScene extends Phaser.Scene {
       replaceProfile:p=>{ this._writeProfileLocal(this._cleanProfile(p)); if(this._profileReady) this._refreshProfile(); },
       cleanProfile:raw=>this._cleanProfile(raw),
       onIdentity:()=>this._onIdentityChange(),
+      onProgressReplaced:()=>this._onProgressReplaced(),
+      applySettings:st=>this._applyAccountSettings(st),
     });
     this._initLandingAndModeFlow();
     this._initInfoIcons();
   }
 
+  /** The account's tournament/story progress replaced this browser's (it
+   *  was newer): pick it up, and redraw whatever shows it. */
+  _onProgressReplaced(){
+    this.activeTournament=loadTournament();
+    this.activeStory=loadStory();
+    if(document.getElementById('tournament-panel').style.display==='flex') this._renderTournamentPanel();
+    if(document.getElementById('story-panel').style.display==='flex') this._renderStoryPanel();
+    if(document.getElementById('mode-select-panel').style.display==='flex') this._showModeSelect();
+  }
+  /** Settings saved in the account (the language). A different language
+   *  is remembered here and, if you're on the home screen, applied now with
+   *  a reload; anywhere else, on the next one. */
+  _applyAccountSettings(st){
+    if(!st?.lang||!setLanguage(st.lang)) return;
+    const home=document.getElementById('landing-panel').style.display!=='none';
+    if(home&&!this.matchStarted) window.location.reload();
+  }
   /** My name for other players, "Name#1234": the account's username or the
    *  guest name, plus the tag that tells same-named players apart. Rivals
    *  type this to play me. */
@@ -813,6 +833,19 @@ export default class GameScene extends Phaser.Scene {
       sfxBtn.textContent=next?'🔊':'🔇';
     });
     document.getElementById('landing-play-btn').addEventListener('click',()=>this._showModeSelect());
+    // Language: picking one reloads the page, which redraws everything in it
+    // (src/i18n/). Only offered here, on the home screen, where nothing is
+    // in progress to lose.
+    const langSel=document.getElementById('lang-select');
+    langSel.replaceChildren(...Object.entries(LANGUAGES).map(([code,name])=>{ const o=document.createElement('option'); o.value=code; o.textContent=name; return o; }));
+    langSel.value=getLanguage();
+    langSel.addEventListener('change',async()=>{
+      const lang=langSel.value;
+      if(!setLanguage(lang)) return;
+      this.account?.settingsChanged({lang});
+      await this.account?.flush();
+      window.location.reload();
+    });
     document.getElementById('mode-solo-btn').addEventListener('click',()=>{
       this.uiMode='solo';
       this._syncRoleFromNet();
@@ -830,16 +863,16 @@ export default class GameScene extends Phaser.Scene {
     });
     document.getElementById('mode-copy-name-btn').addEventListener('click',async()=>{
       const btn=document.getElementById('mode-copy-name-btn');
-      try{ await navigator.clipboard.writeText(this._myName()); btn.textContent='✅ Copied'; }
-      catch{ btn.textContent='Copy failed'; }
-      setTimeout(()=>{ btn.textContent='📋 Copy'; },1500);
+      try{ await navigator.clipboard.writeText(this._myName()); btn.textContent=tr('✅ Copied'); }
+      catch{ btn.textContent=tr('Copy failed'); }
+      setTimeout(()=>{ btn.textContent=tr('📋 Copy'); },1500);
     });
     document.getElementById('mode-multi-start-btn').addEventListener('click',async()=>{
       const rival=document.getElementById('mode-rival-input').value.trim().replace(/\s+/g,' ').replace(/\s*#\s*/,'#').slice(0,30);
       const err=document.getElementById('mode-multi-error');
-      if(!rival){ err.textContent="Type your rival's name first."; return; }
-      if(!/^.+#\d{4}$/.test(rival)){ err.textContent="Add their number too, e.g. Crazy Tornado#3128."; return; }
-      if(normalizeName(rival)===normalizeName(this._myName())){ err.textContent="That's your own name — type your rival's."; return; }
+      if(!rival){ err.textContent=tr("Type your rival's name first."); return; }
+      if(!/^.+#\d{4}$/.test(rival)){ err.textContent=tr('Add their number too, e.g. Crazy Tornado#3128.'); return; }
+      if(normalizeName(rival)===normalizeName(this._myName())){ err.textContent=tr("That's your own name — type your rival's."); return; }
       err.textContent='';
       try{ localStorage.setItem(LAST_RIVAL_KEY,rival); }catch{}
       this.rivalPlayerName=rival;
@@ -877,7 +910,7 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('landing-play-btn').style.display='none';
     const note=document.createElement('p');
     note.id='landing-resume-note';
-    note.textContent=resume.kind==='rematch'?'Starting the rematch…':resume.kind==='story'?'Back to the story…':'Back to the tournament…';
+    note.textContent=tr(resume.kind==='rematch'?'Starting the rematch…':resume.kind==='story'?'Back to the story…':'Back to the tournament…');
     document.getElementById('landing-panel').appendChild(note);
   }
   /** Every menu screen, so whatever a reload resumes into (a rematch, the
@@ -900,8 +933,8 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('mode-select-panel').style.display='flex';
     document.getElementById('mode-own-name').textContent=this._myName();
     const hasActive=this.activeTournament&&!this.activeTournament.completedAt;
-    document.getElementById('mode-tournament-btn').textContent=hasActive?'🏆 Continue Tournament':'🏆 Tournament';
-    document.getElementById('mode-story-btn').textContent=(this.activeStory&&!this.activeStory.completedAt)?'📖 Continue Story':'📖 Story';
+    document.getElementById('mode-tournament-btn').textContent=tr(hasActive?'🏆 Continue Tournament':'🏆 Tournament');
+    document.getElementById('mode-story-btn').textContent=tr((this.activeStory&&!this.activeStory.completedAt)?'📖 Continue Story':'📖 Story');
   }
 
   /** "← Menu" in the squad editor. The squad you've built stays in memory, so
@@ -948,7 +981,7 @@ export default class GameScene extends Phaser.Scene {
     const run=this.uiMode==='story'?getStoryRun(this.pendingStoryRun):null;
     const hero=document.getElementById('story-hero-btn');
     hero.style.display=run&&this._storyHeroPool(run).length>=STORY_MIN_PLAYERS?'':'none';
-    if(run?.hero) hero.textContent=`⭐ Play as ${run.hero} (${run.game})`;
+    if(run?.hero) hero.textContent=tr('⭐ Play as {hero} ({game})',{hero:run.hero,game:run.game});
   }
 
   // ════════════════════════════════════════════════════════════════════
@@ -1046,13 +1079,13 @@ export default class GameScene extends Phaser.Scene {
   _updateModeBadge(){
     const badge=document.getElementById('mode-badge');
     const multi=this._vsHuman();
-    const text=this._twoHosts?'⚠ Both players are hosting'
-      :multi?`👥 Multiplayer · ${this.role==='A'?'host':'guest'}${this._pingMs!=null?` · ${Math.round(this._pingMs)} ms`:''}`
+    const text=this._twoHosts?tr('⚠ Both players are hosting')
+      :multi?`${tr('👥 Multiplayer')} · ${tr(this.role==='A'?'host':'guest')}${this._pingMs!=null?` · ${Math.round(this._pingMs)} ms`:''}`
       // uiMode is back to its default after the reload between a tournament's
       // matches, so the fixture/step being played says what this match is.
-      :(this._tournamentPendingFixture||this.uiMode==='tournament')?`🏆 Tournament · ${AI_LEVEL_LABEL[this.aiLevel]||''}`
-      :(this._storyPending||this.uiMode==='story')?`📖 Story · ${AI_LEVEL_LABEL[this.aiLevel]||''}`
-      :'🤖 Solo (vs AI)';
+      :(this._tournamentPendingFixture||this.uiMode==='tournament')?`${tr('🏆 Tournament')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
+      :(this._storyPending||this.uiMode==='story')?`${tr('📖 Story')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
+      :tr('🤖 Solo (vs AI)');
     if(badge.textContent!==text) badge.textContent=text;
     badge.classList.toggle('is-multi',multi);
   }
@@ -1219,7 +1252,7 @@ export default class GameScene extends Phaser.Scene {
     if(!swatch||!auto) return;
     const rival=this.editSide==='rival';
     const label=document.getElementById('team-color-label');
-    if(label) label.textContent=rival?'Rival team color:':'Your team color:';
+    if(label) label.textContent=tr(rival?'Rival team color:':'Your team color:');
     const picked=this._edColor();
     auto.checked=picked==null;
     if(picked==null) swatch.value=this._css3(this._squadColor(this._edSlots().filter(Boolean),rival?0xff4444:0x3399ff));
@@ -1473,7 +1506,7 @@ export default class GameScene extends Phaser.Scene {
   }
   _writeProfileLocal(profile){
     try{ localStorage.setItem(this._profileKey(),JSON.stringify(profile)); return true; }
-    catch(err){ this._profileStatus(`Couldn't save: ${err.message}`,true); return false; }
+    catch(err){ this._profileStatus(tr("Couldn't save: {error}",{error:err.message}),true); return false; }
   }
   _profileStatus(msg,isError=false){
     const el=document.getElementById('profile-status');
@@ -1500,8 +1533,8 @@ export default class GameScene extends Phaser.Scene {
     // A username is changed from the account, not here.
     nameEl.readOnly=signedIn;
     document.getElementById('profile-account-text').textContent=signedIn
-      ?`${this._myName()} · saved to your account.`
-      :`${this._myName()} · saved in this browser — sign in to keep it on every device.`;
+      ?`${this._myName()} · ${tr('saved to your account.')}`
+      :`${this._myName()} · ${tr('saved in this browser — sign in to keep it on every device.')}`;
     this._profileStatus('');
     this._renderProfile();
   }
@@ -1514,14 +1547,14 @@ export default class GameScene extends Phaser.Scene {
     const recEl=document.getElementById('profile-record');
     if(r.played){
       const trophies=[r.tournamentsWon&&`🏆 ${r.tournamentsWon}`,r.storiesCompleted.length&&`📖 ${r.storiesCompleted.length}`].filter(Boolean).join(' · ');
-      recEl.textContent=`${r.played} played · ${r.won}W ${r.drawn}D ${r.lost}L · ${r.goalsFor}–${r.goalsAgainst} goals${trophies?` · ${trophies}`:''}`;
+      recEl.textContent=tr('{played} played · {won}W {drawn}D {lost}L · {gf}–{ga} goals',{played:r.played,won:r.won,drawn:r.drawn,lost:r.lost,gf:r.goalsFor,ga:r.goalsAgainst})+(trophies?` · ${trophies}`:'');
       const top=this._topScorersText(r.scorers);
-      if(top){ const t=document.createElement('div'); t.className='profile-top-scorers'; t.textContent=`Top scorers: ${top}`; recEl.appendChild(t); }
-    } else recEl.textContent='No matches played yet.';
+      if(top){ const t=document.createElement('div'); t.className='profile-top-scorers'; t.textContent=tr('Top scorers: {list}',{list:top}); recEl.appendChild(t); }
+    } else recEl.textContent=tr('No matches played yet.');
     if(!squads.length){
       const empty=document.createElement('div');
       empty.className='profile-empty';
-      empty.textContent='No saved squads yet — build one in the editor, then save it here.';
+      empty.textContent=tr('No saved squads yet — build one in the editor, then save it here.');
       list.appendChild(empty);
       return;
     }
@@ -1539,12 +1572,12 @@ export default class GameScene extends Phaser.Scene {
       name.addEventListener('change',()=>this._profileRename(s.id,name.value));
       const meta=document.createElement('div');
       meta.className='meta';
-      meta.textContent=`${s.formation} · ${s.slots.filter(x=>x!=null).length}/11 + ${s.bench.length} bench · ${new Date(s.savedAt).toLocaleDateString()}`;
+      meta.textContent=`${s.formation} · ${tr('{n}/11 + {b} bench',{n:s.slots.filter(x=>x!=null).length,b:s.bench.length})} · ${new Date(s.savedAt).toLocaleDateString(getLanguage())}`;
       row.append(
         name,
-        btn('Load','Load into the editor','is-primary',()=>this._profileLoad(s.id)),
-        btn('Update','Overwrite with the squad currently in the editor','',()=>this._profileUpdate(s.id)),
-        btn('✕','Delete','is-error',()=>this._profileDelete(s.id)),
+        btn(tr('Load'),tr('Load into the editor'),'is-primary',()=>this._profileLoad(s.id)),
+        btn(tr('Update'),tr('Overwrite with the squad currently in the editor'),'',()=>this._profileUpdate(s.id)),
+        btn('✕',tr('Delete'),'is-error',()=>this._profileDelete(s.id)),
         meta
       );
       list.appendChild(row);
@@ -1561,7 +1594,7 @@ export default class GameScene extends Phaser.Scene {
   }
   _profileSaveCurrent(){
     const profile=this._readProfile();
-    const name=(document.getElementById('squad-team-name').value.trim()||`Squad ${profile.squads.length+1}`).slice(0,24);
+    const name=(document.getElementById('squad-team-name').value.trim()||tr('Squad {n}',{n:profile.squads.length+1})).slice(0,24);
     const snap=this._profileSnapshot(name);
     // Same name = same squad: saving again updates it instead of stacking duplicates.
     const existing=profile.squads.find(s=>s.name.toLowerCase()===name.toLowerCase());
@@ -1569,12 +1602,12 @@ export default class GameScene extends Phaser.Scene {
     else profile.squads.push({...snap,id:`sq-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`});
     if(!this._writeProfile(this._cleanProfile(profile))) return;
     this._renderProfile();
-    this._profileStatus(existing?`Updated "${name}"`:`Saved "${name}"`);
+    this._profileStatus(tr(existing?'Updated "{name}"':'Saved "{name}"',{name}));
   }
   _profileLoad(id){
     const s=this._readProfile().squads.find(x=>x.id===id); if(!s) return;
     const {filled,dropped}=this._applySavedSquad(s);
-    this._profileStatus(`Loaded "${s.name}" (${filled}/11)${dropped?` — ${dropped} player(s) no longer in the roster`:''}`);
+    this._profileStatus(tr('Loaded "{name}" ({n}/11)',{name:s.name,n:filled})+(dropped?tr(' — {n} player(s) no longer in the roster',{n:dropped}):''));
   }
   _profileUpdate(id){
     const profile=this._readProfile();
@@ -1582,19 +1615,19 @@ export default class GameScene extends Phaser.Scene {
     Object.assign(s,this._profileSnapshot(s.name));
     if(!this._writeProfile(this._cleanProfile(profile))) return;
     this._renderProfile();
-    this._profileStatus(`Updated "${s.name}" with your current squad`);
+    this._profileStatus(tr('Updated "{name}" with your current squad',{name:s.name}));
   }
   _profileRename(id,newName){
     const profile=this._readProfile();
     const s=profile.squads.find(x=>x.id===id); if(!s) return;
     s.name=newName.trim().slice(0,24)||s.name;
-    if(this._writeProfile(profile)) this._profileStatus(`Renamed to "${s.name}"`);
+    if(this._writeProfile(profile)) this._profileStatus(tr('Renamed to "{name}"',{name:s.name}));
     this._renderProfile();
   }
   _profileDelete(id){
     const profile=this._readProfile();
     profile.squads=profile.squads.filter(x=>x.id!==id);
-    if(this._writeProfile(profile)){ this._renderProfile(); this._profileStatus('Squad deleted'); }
+    if(this._writeProfile(profile)){ this._renderProfile(); this._profileStatus(tr('Squad deleted')); }
   }
   /** The name field: a guest's own name (a signed-in player's is their username). */
   _profileSetPlayerName(name){
@@ -1609,7 +1642,7 @@ export default class GameScene extends Phaser.Scene {
     a.href=url; a.download='inazuma-profile.json';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
-    this._profileStatus('Profile downloaded');
+    this._profileStatus(tr('Profile downloaded'));
   }
   /** Merges rather than replaces: the file's name wins if it has one, and its
    *  squads overwrite same-named local ones, but nothing else is lost. */
@@ -1621,7 +1654,7 @@ export default class GameScene extends Phaser.Scene {
       if(!parsed||typeof parsed!=='object'||!Array.isArray(parsed.squads)) throw new Error('not a profile file');
       incoming=this._cleanProfile(parsed);
     }catch(err){
-      this._profileStatus(`Couldn't import: ${err.message}`,true);
+      this._profileStatus(tr("Couldn't import: {error}",{error:err.message}),true);
       return;
     }
     const profile=this._readProfile();
@@ -1638,7 +1671,7 @@ export default class GameScene extends Phaser.Scene {
     if(!this._writeProfile(this._cleanProfile(profile))) return;
     document.getElementById('profile-name').value=this.account?.name()||profile.playerName;
     this._renderProfile();
-    this._profileStatus(`Imported ${incoming.squads.length} squad(s)`);
+    this._profileStatus(tr('Imported {n} squad(s)',{n:incoming.squads.length}));
   }
 
   /** The pitch/bench ("formation") and the searchable player list ("players")
@@ -1720,7 +1753,7 @@ export default class GameScene extends Phaser.Scene {
       const takeAny=()=>{ for(const l of Object.values(byPos)) if(l.length) return l.pop().id; return null; };
       for(let i=0;i<slots.length;i++) if(!slots[i]) slots[i]=take(roles[i])||takeAny();
     }
-    return {starterIds:slots.filter(Boolean),benchIds:[...this.rivalBenchIds],formation:this.rivalFormation,color:this.rivalTeamColor,name:this._rivalName||'Rival'};
+    return {starterIds:slots.filter(Boolean),benchIds:[...this.rivalBenchIds],formation:this.rivalFormation,color:this.rivalTeamColor,name:this._rivalName||tr('Rival')};
   }
   /** The name shown beside your goals on the scoreboard: the squad editor's
    *  team-name field, falling back to the profile's player name. */
@@ -1800,7 +1833,7 @@ export default class GameScene extends Phaser.Scene {
         this._armPressGestures(pin,{onTap:()=>this._onSquadPinClick({type:'bench',id:pid}),onLongPress:()=>this._showPlayerStats(p)});
       } else {
         pin.classList.add('empty');
-        pin.innerHTML=`<div style="font-size:9px;opacity:.55">Bench</div>`;
+        pin.innerHTML=`<div style="font-size:9px;opacity:.55">${tr('Bench')}</div>`;
         // Empty bench spots are interchangeable — there's no per-slot id to
         // distinguish them by, so they all share the same {id:null}
         // selection (a pool player tapped after arming one just adds to the
@@ -1817,10 +1850,10 @@ export default class GameScene extends Phaser.Scene {
     // automatically (see _rivalSquadPayload), so it never blocks Confirm.
     const shownFilled=slots.filter(Boolean).length;
     const shownRating=this._teamRating(slots);
-    document.getElementById('squad-fill-count').textContent=`${shownFilled}/11 filled${shownRating!=null?` · ⭐ ${shownRating} avg`:''}`;
+    document.getElementById('squad-fill-count').textContent=tr('{n}/11 filled',{n:shownFilled})+(shownRating!=null?` · ⭐ ${tr('{r} avg',{r:shownRating})}`:'');
     const myFilled=this.squadSlots.filter(Boolean).length;
     const btn=document.getElementById('confirm-squad-btn');
-    btn.textContent=`Confirm squad (${myFilled}/11)`; btn.disabled=myFilled!==TEAM_SIZE;
+    btn.textContent=tr('Confirm squad ({n}/11)',{n:myFilled}); btn.disabled=myFilled!==TEAM_SIZE;
     // Offer the remove action only while a selected pin actually holds someone
     // already in the squad — a 'pool' selection (a list pick armed for
     // placement) isn't in the squad yet, so there's nothing to remove, just
@@ -1828,7 +1861,7 @@ export default class GameScene extends Phaser.Scene {
     const selP=(sel&&sel.type!=='pool')?this._squadSelPlayer(sel):null;
     const bar=document.getElementById('squad-remove-bar');
     bar.style.display=selP?'flex':'none';
-    if(selP) document.getElementById('squad-remove-btn').textContent=`✕ Remove ${selP.nickname||selP.name}`;
+    if(selP) document.getElementById('squad-remove-btn').textContent=tr('✕ Remove {name}',{name:selP.nickname||selP.name});
     const poolP=(sel&&sel.type==='pool')?getPlayerById(sel.id):null;
     const hint=document.getElementById('squad-place-hint');
     hint.style.display=poolP?'flex':'none';
@@ -1848,7 +1881,7 @@ export default class GameScene extends Phaser.Scene {
    *  element for. */
   _elBadge(el,withName=true){
     if(!el) return '';
-    return `<span class="el-badge el-${el}">${ELEMENT_ICON[el]||''}${withName?' '+el:''}</span>`;
+    return `<span class="el-badge el-${el}">${ELEMENT_ICON[el]||''}${withName?' '+tr(el):''}</span>`;
   }
   /** A small element wheel (SVG): the four elements round a circle with an
    *  arrow from each to the one it beats. The two elements facing off are
@@ -1910,7 +1943,7 @@ export default class GameScene extends Phaser.Scene {
    *  for which pair each position gets and why. */
   _cardStatLine(p){
     const [a,b]=CARD_STAT_PAIR[p.position]||['control','physical'];
-    return `${STAT_ABBR[a]} ${this._displayStat(p.stats[a])} ${STAT_ABBR[b]} ${this._displayStat(p.stats[b])}`;
+    return `${tr(STAT_ABBR[a])} ${this._displayStat(p.stats[a])} ${tr(STAT_ABBR[b])} ${this._displayStat(p.stats[b])}`;
   }
   /** A single summary number for a player, in the same units as their own
    *  stats so the two sit side by side sensibly. Not a gameplay stat —
@@ -1993,8 +2026,8 @@ export default class GameScene extends Phaser.Scene {
     // current/total for them. Otherwise (pre-match, or still on the bench)
     // there's no "current" yet, just their fresh starting totals.
     const live=this.matchStarted?this._statsFor(this.role,p.id):null;
-    const ptLine=live?`${Math.round(live.sp)}/${Math.round(live.maxSP)}`:`${p.maxSP||100} max`;
-    const staLine=live?`${Math.round(live.stamina)}/${Math.round(live.maxStamina)}`:`${p.maxStamina||150} max`;
+    const ptLine=live?`${Math.round(live.sp)}/${Math.round(live.maxSP)}`:tr('{n} max',{n:p.maxSP||100});
+    const staLine=live?`${Math.round(live.stamina)}/${Math.round(live.maxStamina)}`:tr('{n} max',{n:p.maxStamina||150});
     const avHead=this._avatarFill(p,col);
     el.innerHTML=`
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
@@ -2006,19 +2039,19 @@ export default class GameScene extends Phaser.Scene {
         <button onclick="document.getElementById('player-stat-panel').style.display='none'" style="margin-left:auto;background:none;border:none;color:white;font-size:20px;cursor:pointer">×</button>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12px;margin-bottom:10px;">
-        <div>⚡ Kick <b>${this._displayStat(st.kick)}</b></div>
-        <div>💨 Control <b>${this._displayStat(st.control)}</b></div>
-        <div>✨ Technique <b>${this._displayStat(st.technique)}</b></div>
-        <div>🛡 Pressure <b>${this._displayStat(st.pressure)}</b></div>
-        <div>💪 Physical <b>${this._displayStat(st.physical)}</b></div>
-        <div>🏃 Agility <b>${this._displayStat(st.agility)}</b></div>
-        <div>🧠 Intelligence <b>${this._displayStat(st.intelligence)}</b></div>
+        <div>⚡ ${tr('Kick')} <b>${this._displayStat(st.kick)}</b></div>
+        <div>💨 ${tr('Control')} <b>${this._displayStat(st.control)}</b></div>
+        <div>✨ ${tr('Technique')} <b>${this._displayStat(st.technique)}</b></div>
+        <div>🛡 ${tr('Pressure')} <b>${this._displayStat(st.pressure)}</b></div>
+        <div>💪 ${tr('Physical')} <b>${this._displayStat(st.physical)}</b></div>
+        <div>🏃 ${tr('Agility')} <b>${this._displayStat(st.agility)}</b></div>
+        <div>🧠 ${tr('Intelligence')} <b>${this._displayStat(st.intelligence)}</b></div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;font-size:12px;margin-bottom:10px;">
         <div>🔋 PT <b>${ptLine}</b></div>
-        <div>🏋 Stamina <b>${staLine}</b></div>
+        <div>🏋 ${tr('Stamina')} <b>${staLine}</b></div>
       </div>
-      ${techs?`<div style="font-size:11px;opacity:.7;margin-bottom:4px">Supertechniques:</div><div style="font-size:12px;display:flex;flex-direction:column;gap:3px">${techs}</div>`:'<div style="font-size:11px;opacity:.5">No supertechniques</div>'}
+      ${techs?`<div style="font-size:11px;opacity:.7;margin-bottom:4px">${tr('Supertechniques:')}</div><div style="font-size:12px;display:flex;flex-direction:column;gap:3px">${techs}</div>`:`<div style="font-size:11px;opacity:.5">${tr('No supertechniques')}</div>`}
     `;
     el.style.display='block';
   }
@@ -2196,7 +2229,7 @@ export default class GameScene extends Phaser.Scene {
     // Games: narrowed by team (and its era) and position.
     const gameCounts=new Map();
     for(const p of roster) if((!tfTeam||this._playsFor(p,tfTeam))&&(!tfGame||p.game===tfGame)&&(!pf||p.position===pf)) gameCounts.set(p.game,(gameCounts.get(p.game)||0)+1);
-    gs.innerHTML=''; opt(gs,'','All games');
+    gs.innerHTML=''; opt(gs,'',tr('All games'));
     [...gameCounts.keys()].sort(byGameOrder).forEach(g=>opt(gs,g,`${g} (${gameCounts.get(g)})`));
     gs.value=gameCounts.has(gf)?gf:'';
     const game=gs.value;
@@ -2211,7 +2244,7 @@ export default class GameScene extends Phaser.Scene {
         const gm=byTeam.get(t); gm.set(p.game,(gm.get(p.game)||0)+1);
       }
     }
-    ts.innerHTML=''; opt(ts,'','All teams');
+    ts.innerHTML=''; opt(ts,'',tr('All teams'));
     const values=new Set();
     [...byTeam.keys()].sort((a,b)=>a.localeCompare(b)).forEach(team=>{
       const counts=byTeam.get(team);
@@ -2220,7 +2253,7 @@ export default class GameScene extends Phaser.Scene {
       values.add(team);
       if(game||games.length<=1){ opt(ts,team,`${team} (${total})`); return; }
       const group=document.createElement('optgroup'); group.label=team;
-      opt(group,team,`All eras (${total})`);
+      opt(group,team,tr('All eras ({n})',{n:total}));
       games.forEach(g=>{ opt(group,`${team}::${g}`,`${g} (${counts.get(g)})`); values.add(`${team}::${g}`); });
       ts.appendChild(group);
     });
@@ -2289,7 +2322,7 @@ export default class GameScene extends Phaser.Scene {
         li.addEventListener('click',()=>{ if(!e.disabled) pick(e); });
         return li;
       }));
-      if(!shown.length){ const li=document.createElement('li'); li.className='combo-empty'; li.textContent='No matches'; list.appendChild(li); }
+      if(!shown.length){ const li=document.createElement('li'); li.className='combo-empty'; li.textContent=tr('No matches'); list.appendChild(li); }
       setActive(-1);
     };
     const open=()=>{
@@ -2393,7 +2426,7 @@ export default class GameScene extends Phaser.Scene {
     const pageCount=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));
     this._pickPage=Phaser.Math.Clamp(this._pickPage,0,pageCount-1);
     document.getElementById('pick-count').textContent=`${matches.length} players`;
-    document.getElementById('pick-page-info').textContent=`Page ${this._pickPage+1}/${pageCount}`;
+    document.getElementById('pick-page-info').textContent=tr('Page {n}/{total}',{n:this._pickPage+1,total:pageCount});
     document.getElementById('pick-prev-btn').disabled=this._pickPage<=0;
     document.getElementById('pick-next-btn').disabled=this._pickPage>=pageCount-1;
     list.innerHTML='';
@@ -2403,7 +2436,7 @@ export default class GameScene extends Phaser.Scene {
       card.className='pick-card'+(inSquad.has(p.id)?' in-squad':'')+(isSel?' selected':'');
       const col=this._css3(this._rosterColor(p));
       const av=this._avatarFill(p,col);
-      card.innerHTML=`<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px;"><span class="av" style="width:32px;height:32px;font-size:10px;${av.style}flex-shrink:0">${av.inner}</span>${this._posBadge(p.position)}<span class="pick-name">${p.nickname||p.name}</span><span style="margin-left:auto;font-size:10px;font-weight:bold;color:#ffd966;">${this._playerRating(p)}</span></div><div style="font-size:10px;opacity:.7">${p.role?`<span class="role-tag">${p.role==='coach'?'Coach':'Manager'}</span> `:''}${this._elBadge(p.element,false)} ${this._teamLine(p)}</div><div style="font-size:10px;opacity:.6">${this._cardStatLine(p)}</div>`;
+      card.innerHTML=`<div style="display:flex;align-items:center;gap:5px;margin-bottom:3px;"><span class="av" style="width:32px;height:32px;font-size:10px;${av.style}flex-shrink:0">${av.inner}</span>${this._posBadge(p.position)}<span class="pick-name">${p.nickname||p.name}</span><span style="margin-left:auto;font-size:10px;font-weight:bold;color:#ffd966;">${this._playerRating(p)}</span></div><div style="font-size:10px;opacity:.7">${p.role?`<span class="role-tag">${tr(p.role==='coach'?'Coach':'Manager')}</span> `:''}${this._elBadge(p.element,false)} ${this._teamLine(p)}</div><div style="font-size:10px;opacity:.6">${this._cardStatLine(p)}</div>`;
       // A list card is, for selection purposes, exactly the pin it maps to
       // (pitch slot / bench / pool) — tap to select/place, press and hold
       // to see its full stats.
@@ -2455,7 +2488,7 @@ export default class GameScene extends Phaser.Scene {
   _clearTeamTap(){
     const btn=document.getElementById('pitch-clear-btn');
     if(!this._clearArmed){
-      this._clearArmed=true; btn.textContent='Clear?'; btn.classList.add('armed');
+      this._clearArmed=true; btn.textContent=tr('Clear?'); btn.classList.add('armed');
       this._clearDisarm=setTimeout(()=>this._disarmClear(),3000);
       return;
     }
@@ -2555,11 +2588,12 @@ export default class GameScene extends Phaser.Scene {
     banner.style.display='';
     banner.classList.toggle('is-connected',n===1);
     const main=document.createElement('span');
-    main.textContent=n===1?`👥 vs ${rival||'your rival'} — connected`
-      :n>1?'⚠ More than one other player is here'
-      :`⏳ Waiting for ${rival||'your rival'}…`;
+    const who=rival||tr('your rival');
+    main.textContent=n===1?tr('👥 vs {rival} — connected',{rival:who})
+      :n>1?tr('⚠ More than one other player is here')
+      :tr('⏳ Waiting for {rival}…',{rival:who});
     const me=document.createElement('span');
-    me.className='mp-me'; me.textContent=`You are ${this._myName()}`;
+    me.className='mp-me'; me.textContent=tr('You are {name}',{name:this._myName()});
     banner.replaceChildren(main,me);
   }
   _renderNetStatus(){
@@ -2571,7 +2605,7 @@ export default class GameScene extends Phaser.Scene {
     this._renderRivalBanner(banner,n);
     let text;
     const rival=this.rivalPlayerName||rivalInRoom(this.roomCode,this._myName());
-    if(n>1) text=`⚠ There are ${n} other players in this match — close extra tabs, or check you both typed the right names.`;
+    if(n>1) text=tr('⚠ There are {n} other players in this match — close extra tabs, or check you both typed the right names.',{n});
     else if(!n){
       // While nobody's connected it's re-announcing to the trackers every
       // few seconds (network/fastTorrent.js); a ticking counter shows it's
@@ -2579,15 +2613,15 @@ export default class GameScene extends Phaser.Scene {
       // until the rival turns up or the editor is left.
       const secs=this.net.searchingFor?.();
       // Who and "you are…" are in the banner above (_renderRivalBanner).
-      const who=rival?`waiting for ${rival}`:`share code ${this.roomCode}`;
-      text=`Not connected yet — ${who}`+(secs!=null?` · looking for your rival… ${secs}s`:'');
+      const who=rival?tr('waiting for {rival}',{rival}):tr('share code {code}',{code:this.roomCode});
+      text=`${tr('Not connected yet')} — ${who}`+(secs!=null?` · ${tr('looking for your rival… {n}s',{n:secs})}`:'');
       if(!this._netStatusTick) this._netStatusTick=setTimeout(()=>{ this._netStatusTick=null; this._renderNetStatus(); },1000);
     }
     else {
-      const mine=!this.mySquadConfirmed?'yours: not confirmed':this._squadAcked?'yours: ✓ received by opponent':'yours: ✓ confirmed, sending…';
+      const mine=tr(!this.mySquadConfirmed?'yours: not confirmed':this._squadAcked?'yours: ✓ received by opponent':'yours: ✓ confirmed, sending…');
       text=this.role==='A'
-        ? `Connected · you're the host · opponent's squad: ${this.remoteSquadPayload?'✓ received':'waiting'} · ${mine}`
-        : `Connected · you're the guest · ${this.remoteSquadPayload?'host has confirmed, starting…':'waiting for the host to confirm'} · ${mine}`;
+        ? `${tr("Connected · you're the host")} · ${tr("opponent's squad:")} ${tr(this.remoteSquadPayload?'✓ received':'waiting')} · ${mine}`
+        : `${tr("Connected · you're the guest")} · ${tr(this.remoteSquadPayload?'host has confirmed, starting…':'waiting for the host to confirm')} · ${mine}`;
     }
     el.textContent=text;
   }
@@ -2633,7 +2667,7 @@ export default class GameScene extends Phaser.Scene {
     return options;
   }
   _entrantLabel(entrantId){
-    if(entrantId==='me') return 'You';
+    if(entrantId==='me') return tr('You');
     const {team,game}=this._parseTeamFilter(entrantId);
     return game?`${team} (${game})`:team;
   }
@@ -2761,18 +2795,18 @@ export default class GameScene extends Phaser.Scene {
       body.innerHTML=`
         <div style="max-width:480px;width:100%;">
           <div style="display:flex;gap:16px;margin-bottom:14px;justify-content:center;">
-            <label style="font-size:13px;"><input type="radio" name="tournament-type" value="knockout" checked> Knockout</label>
-            <label style="font-size:13px;"><input type="radio" name="tournament-type" value="league"> League</label>
+            <label style="font-size:13px;"><input type="radio" name="tournament-type" value="knockout" checked> ${tr('Knockout')}</label>
+            <label style="font-size:13px;"><input type="radio" name="tournament-type" value="league"> ${tr('League')}</label>
           </div>
-          <div style="font-size:12px;opacity:.75;margin-bottom:6px;text-align:center;">Number of teams (you + random opponents):</div>
+          <div style="font-size:12px;opacity:.75;margin-bottom:6px;text-align:center;">${tr('Number of teams (you + random opponents):')}</div>
           <div style="display:flex;gap:16px;margin-bottom:14px;justify-content:center;">
             <label style="font-size:13px;"><input type="radio" name="tournament-size" value="4" checked> 4</label>
             <label style="font-size:13px;"><input type="radio" name="tournament-size" value="8"> 8</label>
             <label style="font-size:13px;"><input type="radio" name="tournament-size" value="16"> 16</label>
           </div>
           ${this._levelSelectHtml('tournament-ai-level')}
-          <div style="font-size:11px;opacity:.7;margin-bottom:10px;text-align:center;">Every match you play in it uses that difficulty. Next, build your squad and pick the half length — both lock in for the whole tournament once it starts. Opponents are drawn at random from the game's real teams; in a knockout the teams get tougher each round you win, while a league is a flat random draw.</div>
-          <div style="text-align:center;"><button class="nes-btn is-primary" data-tournament-action="setup-continue">Continue</button></div>
+          <div style="font-size:11px;opacity:.7;margin-bottom:10px;text-align:center;">${tr("Every match you play in it uses that difficulty. Next, build your squad and pick the half length — both lock in for the whole tournament once it starts. Opponents are drawn at random from the game's real teams; in a knockout the teams get tougher each round you win, while a league is a flat random draw.")}</div>
+          <div style="text-align:center;"><button class="nes-btn is-primary" data-tournament-action="setup-continue">${tr('Continue')}</button></div>
         </div>`;
       return;
     }
@@ -2787,16 +2821,16 @@ export default class GameScene extends Phaser.Scene {
       const aWin=played&&m.scoreA>m.scoreB, bWin=played&&m.scoreB>m.scoreA;
       return `<div style="font-size:12px;padding:4px 6px;margin-bottom:4px;background:var(--panel-2);border:1px solid rgba(255,255,255,.15);">
         <div style="${aWin?'font-weight:bold':''}">${label(m.a)}${played?` <span style="opacity:.7">${m.scoreA}</span>`:''}</div>
-        <div style="${bWin?'font-weight:bold':''}">${m.bye?'<span style="opacity:.6">— bye —</span>':`${label(m.b)}${played?` <span style="opacity:.7">${m.scoreB}</span>`:''}`}</div>
+        <div style="${bWin?'font-weight:bold':''}">${m.bye?`<span style="opacity:.6">${tr('— bye —')}</span>`:`${label(m.b)}${played?` <span style="opacity:.7">${m.scoreB}</span>`:''}`}</div>
       </div>`;
     };
-    const headerHtml=`<div style="font-size:12px;opacity:.75;margin-bottom:4px;">${t.type==='knockout'?'Knockout':'League'} — ${t.entrants.length} teams</div>
-      <div style="font-size:11px;opacity:.7;margin-bottom:10px;">Your squad: ${t.mySquad?.formation||'?'}${t.halfLengthS?` · ${Math.round(t.halfLengthS/60)} min halves`:''} · ${AI_LEVEL_LABEL[t.aiLevel]||AI_LEVEL_LABEL[AI_LEVEL_DEFAULT]} difficulty (locked for this tournament)</div>`;
+    const headerHtml=`<div style="font-size:12px;opacity:.75;margin-bottom:4px;">${tr(t.type==='knockout'?'Knockout':'League')} — ${tr('{n} teams',{n:t.entrants.length})}</div>
+      <div style="font-size:11px;opacity:.7;margin-bottom:10px;">${tr('Your squad:')} ${t.mySquad?.formation||'?'}${t.halfLengthS?` · ${tr('{n} min halves',{n:Math.round(t.halfLengthS/60)})}`:''} · ${tr('{level} difficulty (locked for this tournament)',{level:tr(AI_LEVEL_LABEL[t.aiLevel]||AI_LEVEL_LABEL[AI_LEVEL_DEFAULT])})}</div>`;
     let bodyHtml;
     if(t.type==='knockout'){
       bodyHtml=`${headerHtml}<div style="display:flex;gap:14px;overflow-x:auto;padding-bottom:8px;max-width:100%;">
           ${t.rounds.map((round,ri)=>`<div style="min-width:150px;flex:0 0 auto;">
-            <div style="font-size:11px;opacity:.7;margin-bottom:6px;">Round ${ri+1}</div>
+            <div style="font-size:11px;opacity:.7;margin-bottom:6px;">${tr('Round {n}',{n:ri+1})}</div>
             ${round.map(matchRow).join('')}
           </div>`).join('')}
         </div>`;
@@ -2805,7 +2839,7 @@ export default class GameScene extends Phaser.Scene {
       // rather than plain rows — ranked, with your row picked out in bold.
       const standings=leagueStandings(t);
       bodyHtml=`${headerHtml}<table class="nes-table is-dark is-bordered is-centered" style="font-size:11px;width:100%;max-width:480px;margin:0 auto;">
-          <thead><tr><th>#</th><th style="text-align:left;">Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>
+          <thead><tr><th>#</th><th style="text-align:left;">${tr('Team')}</th><th>${tr('P')}</th><th>${tr('W')}</th><th>${tr('D')}</th><th>${tr('L')}</th><th>${tr('GD')}</th><th>${tr('Pts')}</th></tr></thead>
           <tbody>${standings.map((r,i)=>`<tr style="${r.id==='me'?'font-weight:bold':''}"><td>${i+1}</td><td style="text-align:left;">${label(r.id)}</td><td>${r.played}</td><td>${r.won}</td><td>${r.drawn}</td><td>${r.lost}</td><td>${r.gd}</td><td>${r.points}</td></tr>`).join('')}</tbody>
         </table>`;
     }
@@ -2813,15 +2847,15 @@ export default class GameScene extends Phaser.Scene {
     if(pending){
       const opponent=pending.a==='me'?pending.b:pending.a;
       const idx=pending.kind==='knockout'?pending.matchIdx:pending.fixtureIdx;
-      actionHtml=`<button class="nes-btn is-primary" style="margin-top:14px;" data-tournament-action="play" data-kind="${pending.kind}" data-a="${pending.a}" data-b="${pending.b}" data-idx="${idx}">Play next: You vs ${label(opponent)}</button>`;
+      actionHtml=`<button class="nes-btn is-primary" style="margin-top:14px;" data-tournament-action="play" data-kind="${pending.kind}" data-a="${pending.a}" data-b="${pending.b}" data-idx="${idx}">${tr('Play next: You vs {team}',{team:label(opponent)})}</button>`;
     } else if(t.completedAt){
       const championId=t.type==='knockout'?t.champion:leagueStandings(t)[0].id;
-      actionHtml=`<div style="margin-top:14px;font-size:14px;">🏆 ${t.type==='knockout'?'Champion':'Winner'}: <b>${label(championId)}</b></div>
-        <button class="nes-btn is-primary" style="margin-top:8px;" data-tournament-action="end">New tournament</button>`;
+      actionHtml=`<div style="margin-top:14px;font-size:14px;">🏆 ${tr(t.type==='knockout'?'Champion':'Winner')}: <b>${label(championId)}</b></div>
+        <button class="nes-btn is-primary" style="margin-top:8px;" data-tournament-action="end">${tr('New tournament')}</button>`;
     }
-    const abandonHtml=t.completedAt?'':`<div style="margin-top:10px;"><button class="nes-btn is-error is-compact" data-tournament-action="end">Abandon tournament</button></div>`;
+    const abandonHtml=t.completedAt?'':`<div style="margin-top:10px;"><button class="nes-btn is-error is-compact" data-tournament-action="end">${tr('Abandon tournament')}</button></div>`;
     const top=this._topScorersText(t.scorers,5);
-    const scorersHtml=top?`<div id="tournament-scorers" style="margin-top:12px;font-size:12px;">⚽ Your top scorers: ${escHtml(top)}</div>`:'';
+    const scorersHtml=top?`<div id="tournament-scorers" style="margin-top:12px;font-size:12px;">⚽ ${tr('Your top scorers:')} ${escHtml(top)}</div>`:'';
     body.innerHTML=`<div style="max-width:640px;width:100%;">${bodyHtml}${scorersHtml}${actionHtml}${abandonHtml}</div>`;
   }
 
@@ -2854,10 +2888,10 @@ export default class GameScene extends Phaser.Scene {
       const done=new Set(this._readProfile().record.storiesCompleted);
       body.innerHTML=this._levelSelectHtml('story-ai-level')+STORY_RUNS.map(run=>{
         const steps=this._storySteps(run); if(steps.length<3) return '';
-        const hero=this._storyHeroPool(run).length>=STORY_MIN_PLAYERS?` · play as ${escHtml(run.hero)} or your own XI`:'';
-        return `<div class="story-run"><div><div class="story-run-title">${escHtml(run.game)} — ${escHtml(run.title)}${done.has(run.id)?' <span class="story-done">✓ completed</span>':''}</div>
-          <div class="story-meta">${steps.length} matches · from ${escHtml(steps[0].team)} to ${escHtml(steps[steps.length-1].team)}${hero}</div></div>
-          <button class="nes-btn is-primary is-compact" data-story-action="start" data-run="${escHtml(run.id)}">Start</button></div>`;
+        const hero=this._storyHeroPool(run).length>=STORY_MIN_PLAYERS?` · ${tr('play as {hero} or your own XI',{hero:escHtml(run.hero)})}`:'';
+        return `<div class="story-run"><div><div class="story-run-title">${escHtml(run.game)} — ${escHtml(run.title)}${done.has(run.id)?` <span class="story-done">${tr('✓ completed')}</span>`:''}</div>
+          <div class="story-meta">${tr('{n} matches · from {first} to {last}',{n:steps.length,first:escHtml(steps[0].team),last:escHtml(steps[steps.length-1].team)})}${hero}</div></div>
+          <button class="nes-btn is-primary is-compact" data-story-action="start" data-run="${escHtml(run.id)}">${tr('Start')}</button></div>`;
       }).join('');
       return;
     }
@@ -2872,15 +2906,15 @@ export default class GameScene extends Phaser.Scene {
         <div class="story-step-note">${escHtml(s.note)}</div></li>`;
     }).join('');
     let action;
-    if(st.completedAt) action=`<div class="story-complete">🏆 ${escHtml(run.title)} complete!</div>
-      <button class="nes-btn is-primary" data-story-action="end">New story</button>`;
+    if(st.completedAt) action=`<div class="story-complete">🏆 ${tr('{title} complete!',{title:escHtml(run.title)})}</div>
+      <button class="nes-btn is-primary" data-story-action="end">${tr('New story')}</button>`;
     else {
       const next=steps[st.step];
-      action=`<button class="nes-btn is-primary" data-story-action="play">${tries?'Try again':'Play'}: vs ${escHtml(next?.team||'?')}</button>`
-        +(tries?`<div class="story-meta">${tries} ${tries>1?'tries':'try'} so far</div>`:'')
-        +`<div style="margin-top:10px;"><button class="nes-btn is-error is-compact" data-story-action="end">Abandon story</button></div>`;
+      action=`<button class="nes-btn is-primary" data-story-action="play">${tr(tries?'Try again':'Play')}: vs ${escHtml(next?.team||'?')}</button>`
+        +(tries?`<div class="story-meta">${tr(tries>1?'{n} tries so far':'{n} try so far',{n:tries})}</div>`:'')
+        +`<div style="margin-top:10px;"><button class="nes-btn is-error is-compact" data-story-action="end">${tr('Abandon story')}</button></div>`;
     }
-    body.innerHTML=`<div class="story-head">${escHtml(run.game)} — ${escHtml(run.title)} · ${Math.min(st.step,steps.length)}/${steps.length} · ${AI_LEVEL_LABEL[st.aiLevel]||AI_LEVEL_LABEL[AI_LEVEL_DEFAULT]}</div>
+    body.innerHTML=`<div class="story-head">${escHtml(run.game)} — ${escHtml(run.title)} · ${Math.min(st.step,steps.length)}/${steps.length} · ${tr(AI_LEVEL_LABEL[st.aiLevel]||AI_LEVEL_LABEL[AI_LEVEL_DEFAULT])}</div>
       <ol class="story-ladder">${rows}</ol>${action}`;
   }
   /** Story start: build the squad (or field the run's own team), which then
@@ -3092,7 +3126,7 @@ export default class GameScene extends Phaser.Scene {
     this.gkIdA=this._findGkId(payloadA.starterIds);
     this.gkIdB=this._findGkId(payloadB.starterIds);
     this.activeIdA=this.teamA[0]?.id; this.activeIdB=this.teamB[0]?.id;
-    this._setScoreboardNames(payloadA.name||'You',payloadB.name||(this.uiMode==='multiplayer'?'Opponent':'Rival'));
+    this._setScoreboardNames(payloadA.name||tr('You'),payloadB.name||tr(this.uiMode==='multiplayer'?'Opponent':'Rival'));
     this.matchStats=this._newMatchStats();
     if(this._vsHuman()) console.log('[net] match started — I am the host (A), simulating for both players');
     // Kept for "Rematch" (see _rematch), which rebuilds this exact match
@@ -3121,7 +3155,7 @@ export default class GameScene extends Phaser.Scene {
     this.gkIdA=this._findGkId(this.remoteSquadPayload.starterIds);
     this.gkIdB=this._findGkId(this.mySquadPayload.starterIds);
     this.clientTeamsBuilt=true;
-    this._setScoreboardNames(this.remoteSquadPayload.name||'Opponent',this.mySquadPayload.name||'You');
+    this._setScoreboardNames(this.remoteSquadPayload.name||tr('Opponent'),this.mySquadPayload.name||tr('You'));
     document.getElementById('sub-button').style.display='block';
     document.getElementById('scroll-controls').style.display='flex';
   }
@@ -3405,7 +3439,7 @@ export default class GameScene extends Phaser.Scene {
     if(mine&&!wasOpen){ this.subSel=null; this._subPanelSig=null; this._setSubPanelSide('me'); }
     const banner=document.getElementById('pause-wait-banner');
     banner.style.display=!mine&&theirs?'block':'none';
-    if(!mine&&theirs) banner.textContent=`⏸ Paused — waiting for ${this.rivalPlayerName||'your rival'} to close their team panel`;
+    if(!mine&&theirs) banner.textContent=tr('⏸ Paused — waiting for {rival} to close their team panel',{rival:this.rivalPlayerName||tr('your rival')});
   }
 
   /** Holds the simulation still without stopping the scene: Matter stops
@@ -3472,12 +3506,12 @@ export default class GameScene extends Phaser.Scene {
     const st=document.getElementById('sub-panel-state');
     if(st){
       if(viewingRival){
-        st.textContent="👁 Rival's formation — read-only. Press and hold a player to see their stats";
+        st.textContent=tr("👁 Rival's formation — read-only. Press and hold a player to see their stats");
         st.className='';
       } else {
         // Opening this panel always pauses the match, for both players, until
         // both have closed it (see _teamPanelRequest).
-        st.textContent='⏸ Match paused — make as many changes as you like, then close';
+        st.textContent=tr('⏸ Match paused — make as many changes as you like, then close');
         st.className='paused';
       }
     }
@@ -4356,7 +4390,7 @@ export default class GameScene extends Phaser.Scene {
       seq.el=this._moveElement(st,tech);
       // The keeper still has to pick blind, so the technique isn't named
       // (or flashed) until the VS card.
-      title=`${name} shoots!`; fxTech=null;
+      title=['{name} shoots!',{name}]; fxTech=null;
       seq.stages=this._buildShotStages(seq); seq.idx=-1;
     } else if(tech){
       seq.power+=this._kickPower(c.attackerRole,c.attackerId,tech);
@@ -4364,8 +4398,8 @@ export default class GameScene extends Phaser.Scene {
       seq.el=this._moveElement(st,tech); // the shot takes its latest technique's element
       seq.kickerId=c.attackerId;
       if(e){ const p=this._posOf(e); seq.from={x:p.x,y:p.y}; }
-      title=`${name} chains it with ${tech.name}!`;
-    } else title=`${name} lets it run`;
+      title=['{name} chains it with {tech}!',{name,tech:tech.name}];
+    } else title=['{name} lets it run',{name}];
     const fx=fxTech&&e?{a:{x:this._posOf(e).x,y:this._posOf(e).y,color:c.attackerRole==='A'?this.teamColorA:this.teamColorB,name:fxTech.name,el:fxTech.element||null,power:fxTech.power},d:null}:null;
     this.confrontResult={title,outcome:'',until:now+1200,outcomeAt:now+RESULT_DELAY_MS,fx};
     this.confrontation=null;
@@ -4378,7 +4412,7 @@ export default class GameScene extends Phaser.Scene {
     this.confrontation=null; this.shotSeq=null;
     this._recordGoal(seq.aRole,seq.kickerId);
     this._onGoal(seq.aRole==='A'?'a':'b');
-    this.confrontResult={title:`⚽ GOAL! ${name} puts it ${how}! (${this.score.a} - ${this.score.b})`,outcome:'',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS,
+    this.confrontResult={title:[`⚽ GOAL! {name} puts it ${how}! ({a} - {b})`,{name,a:this.score.a,b:this.score.b}],outcome:'',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS,
       fx:{a:null,d:null,goal:{color:seq.aRole==='A'?this.teamColorA:this.teamColorB}}};
   }
   /** Where the AI aims: the spot in the goal mouth its keeper covers worst,
@@ -4437,8 +4471,8 @@ export default class GameScene extends Phaser.Scene {
    *  was used last. */
   _levelSelectHtml(id){
     return `<div style="display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:12px;flex-wrap:wrap;">
-      <label for="${id}" style="font-size:12px;">AI difficulty:</label>
-      <select id="${id}" class="pixel-select">${Object.entries(AI_LEVEL_LABEL).map(([k,v])=>`<option value="${k}"${k===this.aiLevel?' selected':''}>${v}</option>`).join('')}</select>
+      <label for="${id}" style="font-size:12px;">${tr('AI difficulty:')}</label>
+      <select id="${id}" class="pixel-select">${Object.entries(AI_LEVEL_LABEL).map(([k,v])=>`<option value="${k}"${k===this.aiLevel?' selected':''}>${tr(v)}</option>`).join('')}</select>
     </div>`;
   }
   /** Difficulty stat inflation for `role`, applied live rather than baked
@@ -4479,13 +4513,13 @@ export default class GameScene extends Phaser.Scene {
    *  between the live choice button and the after-the-fact VS reveal, so
    *  the two never disagree on what "normal" meant here. */
   _normalActionLabel(type,isAttacker){
-    if(type==='duel') return isAttacker?'Normal dribble':'Normal tackle';
+    if(type==='duel') return tr(isAttacker?'Normal dribble':'Normal tackle');
     // A block only stops anything with a supertechnique (see
     // _prepareConfrontReveal) — "normal" there just means the defender
     // deliberately does nothing, e.g. to save the PT for later.
-    if(type==='block') return isAttacker?'Shoot anyway':'Let it through';
-    if(type==='chain') return 'Let it run';
-    return isAttacker?'Normal shot':'Normal save'; // 'shot' and the solo 'strike'
+    if(type==='block') return tr(isAttacker?'Shoot anyway':'Let it through');
+    if(type==='chain') return tr('Let it run');
+    return tr(isAttacker?'Normal shot':'Normal save'); // 'shot' and the solo 'strike'
   }
   _statsFor(role,id){ return (role==='A'?this.statsMapA:this.statsMapB).get(id); }
 
@@ -4586,21 +4620,23 @@ export default class GameScene extends Phaser.Scene {
     if(!r){ this.confrontation=null; return; }
     const {aWins,aTN,dTN,aName,dName}=r;
     let fx=r.fx;
-    let title,outcome=`${aName}: ${aTN} · ${dName}: ${dTN}`;
+    // Banner texts go to the guest too: an English template and its values
+    // (see _resultText), so each screen shows them in its own language.
+    let title,outcome=['{a}: {at_t} · {d}: {dt_t}',{a:aName,at_t:aTN,d:dName,dt_t:dTN}];
     if(c.type==='duel'){
       const eA=this._activeEntry(c.attackerRole), eD=this._activeEntry(c.defenderRole);
       this._stat(aWins?c.attackerRole:c.defenderRole,'duelsWon',1,aWins?c.attackerId:c.defenderId);
       this._duelStaminaCost(c.attackerRole,c.attackerId,aWins,aTN!=='Normal');
       this._duelStaminaCost(c.defenderRole,c.defenderId,!aWins,dTN!=='Normal');
-      if(aWins){ this._knockback(eD,eA); this.stunMap.set(c.defenderId,now+STUN_MS); title=`${aName} dribbles past!`; }
-      else { this.possRole=c.defenderRole; this._setActive(c.defenderRole,c.defenderId); this._knockback(eA,eD); this.stunMap.set(c.attackerId,now+STUN_MS); title=`${dName} wins the ball!`; }
+      if(aWins){ this._knockback(eD,eA); this.stunMap.set(c.defenderId,now+STUN_MS); title=['{name} dribbles past!',{name:aName}]; }
+      else { this.possRole=c.defenderRole; this._setActive(c.defenderRole,c.defenderId); this._knockback(eA,eD); this.stunMap.set(c.attackerId,now+STUN_MS); title=['{name} wins the ball!',{name:dName}]; }
       this.duelLockUntil=now+STUN_MS+200;
     } else if(c.type==='block'){
       if(aWins&&this.shotSeq){
         // Grazed past the wall — the shot is still on, just weaker for it,
         // and carries on to whatever's next along its line.
         this.confrontation=null;
-        this.confrontResult={title:`${aName} gets the shot away past ${dName}!`,outcome,until:now+1200,outcomeAt:now+RESULT_DELAY_MS,fx};
+        this.confrontResult={title:['{a} gets the shot away past {d}!',{a:aName,d:dName}],outcome,until:now+1200,outcomeAt:now+RESULT_DELAY_MS,fx};
         this.shotSeq.power*=BLOCK_PASS_PENALTY;
         this.shotSeq.idx++;
         this._nextShotStage(now);
@@ -4615,13 +4651,13 @@ export default class GameScene extends Phaser.Scene {
       this.possRole=c.defenderRole;
       this._setActive(c.defenderRole,c.defenderId);
       if(eD?.body){ this.matter.body.setPosition(this.ball,{x:eD.body.position.x,y:eD.body.position.y}); this.matter.body.setVelocity(this.ball,{x:0,y:0}); }
-      title=`${dName} blocks the shot!`;
+      title=['{name} blocks the shot!',{name:dName}];
     } else if(aWins){
       this._recordGoal(c.attackerRole,c.attackerId);
       this._onGoal(c.attackerRole==='A'?'a':'b');
       // this.score was just updated by _onGoal, so it already reflects
       // this goal — the banner shows the result, not just who scored.
-      title=`⚽ GOAL! ${aName} scores! (${this.score.a} - ${this.score.b})`;
+      title=['⚽ GOAL! {name} scores! ({a} - {b})',{name:aName,a:this.score.a,b:this.score.b}];
       fx={...(fx||{}),goal:{color:c.attackerRole==='A'?this.teamColorA:this.teamColorB}};
     } else {
       // The keeper (defenderId here, not necessarily whoever was "active"
@@ -4629,7 +4665,7 @@ export default class GameScene extends Phaser.Scene {
       // theirs now.
       this.possRole=c.defenderRole;
       this._setActive(c.defenderRole,c.defenderId);
-      title=`${dName} saves it!`;
+      title=['{name} saves it!',{name:dName}];
       const eK=this._entryById(c.defenderRole,c.defenderId);
       if(eK?.body) fx={...(fx||{}),save:{x:eK.body.position.x,y:eK.body.position.y}};
       this._stat(c.defenderRole,'saves',1,c.defenderId);
@@ -4741,14 +4777,14 @@ export default class GameScene extends Phaser.Scene {
     const spot={x:eOff?eOff.body.position.x:this.ball.position.x, y:eOff?eOff.body.position.y:this.ball.position.y};
     const cardType=this._addCard(offenderRole,offenderId,now);
     const offenderName=this._statsFor(offenderRole,offenderId)?.name||'Player';
-    const cardTxt=cardType==='red'?' — RED CARD, sent off!':' (yellow card)';
+    const red=cardType==='red';
     if(this._inPenaltyBox(offenderRole,spot)){
       this._placeBallAndAward(fouledRole,spot,now);
       this._startConfront('shot',fouledRole,offenderRole,now,{noPath:true}); // a penalty is never walled or chained
-      this.confrontResult={title:`Penalty! Foul by ${offenderName}${cardTxt}`,outcome:'',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS};
+      this.confrontResult={title:[red?'Penalty! Foul by {name} — RED CARD, sent off!':'Penalty! Foul by {name} (yellow card)',{name:offenderName}],outcome:'',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS};
     } else {
       this._placeBallAndAward(fouledRole,spot,now);
-      this.confrontResult={title:`Foul by ${offenderName}${cardTxt}`,outcome:'Free kick awarded',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS};
+      this.confrontResult={title:[red?'Foul by {name} — RED CARD, sent off!':'Foul by {name} (yellow card)',{name:offenderName}],outcome:'Free kick awarded',until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS};
     }
   }
 
@@ -4859,9 +4895,9 @@ export default class GameScene extends Phaser.Scene {
   static _fmtClock(s){ s=Math.max(0,Math.ceil(s)); const m=Math.floor(s/60),r=s%60; return `${m}:${r<10?'0':''}${r}`; }
   _renderClock(c){
     if(!c) return;
-    document.getElementById('match-clock').textContent=c.ended?'Full time'
-      :c.overtime?`Overtime — ${GameScene._fmtClock(c.otElapsed||0)} · golden goal`
-      :`${c.half===1?'1st':'2nd'} half — ${GameScene._fmtClock(c.secondsRemaining)}`;
+    document.getElementById('match-clock').textContent=c.ended?tr('Full time')
+      :c.overtime?tr('Overtime — {t} · golden goal',{t:GameScene._fmtClock(c.otElapsed||0)})
+      :`${tr(c.half===1?'1st half':'2nd half')} — ${GameScene._fmtClock(c.secondsRemaining)}`;
     if(c.ended) this._showFullTime();
   }
 
@@ -4905,18 +4941,24 @@ export default class GameScene extends Phaser.Scene {
       const score=3*p.goals+2*p.saves+p.duelsWon+p.blocks;
       if(score>best||(score===best&&score>0&&p.role===winner&&mvp?.role!==winner)){
         best=score;
-        const parts=[p.goals&&`${p.goals} goal${p.goals>1?'s':''}`,p.saves&&`${p.saves} save${p.saves>1?'s':''}`,p.duelsWon&&`${p.duelsWon} duel${p.duelsWon>1?'s':''} won`,p.blocks&&`${p.blocks} block${p.blocks>1?'s':''}`].filter(Boolean);
-        mvp={id,role:p.role,name:this._statsFor(p.role,id)?.name||'',line:parts.join(' · ')};
+        // The counts, not a sentence: the guest builds the line in its own language.
+        mvp={id,role:p.role,name:this._statsFor(p.role,id)?.name||'',counts:{goals:p.goals,saves:p.saves,duelsWon:p.duelsWon,blocks:p.blocks}};
       }
     }
     return {goals:ms.goals.slice(0,40),A:sideOut('A'),B:sideOut('B'),mvp};
+  }
+  /** "2 goals · 1 save" for the MVP, in this screen's language. */
+  _mvpLine(mvp){
+    const c=mvp.counts; if(!c) return mvp.line||'';
+    const part=(n,one,many)=>n?tr(n>1?many:one,{n}):'';
+    return [part(c.goals,'{n} goal','{n} goals'),part(c.saves,'{n} save','{n} saves'),part(c.duelsWon,'{n} duel won','{n} duels won'),part(c.blocks,'{n} block','{n} blocks')].filter(Boolean).join(' · ');
   }
   _renderMatchReport(rep){
     const box=document.getElementById('fulltime-report');
     if(!rep){ box.innerHTML=''; return; }
     this._reportShown=true;
-    const nameA=document.getElementById('score-name-a').textContent||'Home';
-    const nameB=document.getElementById('score-name-b').textContent||'Away';
+    const nameA=document.getElementById('score-name-a').textContent||tr('Home');
+    const nameB=document.getElementById('score-name-b').textContent||tr('Away');
     const goals=r=>rep.goals.filter(g=>g.role===r).map(g=>`<div>⚽ ${escHtml(g.min)} ${escHtml(g.name)}</div>`).join('')||'<div class="ft-none">—</div>';
     const row=(label,a,b)=>`<tr><td>${a}</td><th>${label}</th><td>${b}</td></tr>`;
     const A=rep.A, B=rep.B;
@@ -4925,17 +4967,17 @@ export default class GameScene extends Phaser.Scene {
       const rp=getPlayerById(rep.mvp.id);
       const av=this._avatarFill(rp,this._css3(rp?this._rosterColor(rp):0x999999));
       mvp=`<div class="ft-mvp"><div class="ft-mvp-portrait" style="${av.style}">${escHtml(av.inner)}</div>
-        <div><div class="ft-mvp-tag">⭐ MVP</div><div class="ft-mvp-name">${escHtml(rep.mvp.name)}</div><div class="ft-mvp-line">${escHtml(rep.mvp.line)}</div></div></div>`;
+        <div><div class="ft-mvp-tag">⭐ MVP</div><div class="ft-mvp-name">${escHtml(rep.mvp.name)}</div><div class="ft-mvp-line">${escHtml(this._mvpLine(rep.mvp))}</div></div></div>`;
     }
     box.innerHTML=`
       <div class="ft-goals"><div><div class="ft-team">${escHtml(nameA)}</div>${goals('A')}</div><div><div class="ft-team">${escHtml(nameB)}</div>${goals('B')}</div></div>
       <table class="ft-table">
-        ${row('Shots (on target)',`${A.shots} (${A.onTarget})`,`${B.shots} (${B.onTarget})`)}
-        ${row('Possession',`${A.poss}%`,`${B.poss}%`)}
-        ${row('Duels won',A.duelsWon,B.duelsWon)}
-        ${row('Saves',A.saves,B.saves)}
-        ${row('Blocks',A.blocks,B.blocks)}
-        ${row('Supertechniques',A.techs,B.techs)}
+        ${row(tr('Shots (on target)'),`${A.shots} (${A.onTarget})`,`${B.shots} (${B.onTarget})`)}
+        ${row(tr('Possession'),`${A.poss}%`,`${B.poss}%`)}
+        ${row(tr('Duels won'),A.duelsWon,B.duelsWon)}
+        ${row(tr('Saves'),A.saves,B.saves)}
+        ${row(tr('Blocks'),A.blocks,B.blocks)}
+        ${row(tr('Supertechniques'),A.techs,B.techs)}
       </table>${mvp}`;
   }
 
@@ -4968,8 +5010,8 @@ export default class GameScene extends Phaser.Scene {
     if(inStory&&this.role==='A') this._recordStoryResult(mine,theirs);
     this._profileRecordMatch(mine,theirs,myScorers);
     document.getElementById('fulltime-score').textContent=scoreTxt;
-    const ot=(this.role==='A'?this.matchClock:this.remoteState?.clock)?.overtime?' in overtime':'';
-    document.getElementById('fulltime-verdict').textContent=mine>theirs?`You win${ot}!`:mine<theirs?`You lose${ot}`:'Draw';
+    const ot=!!(this.role==='A'?this.matchClock:this.remoteState?.clock)?.overtime;
+    document.getElementById('fulltime-verdict').textContent=tr(mine>theirs?(ot?'You win in overtime!':'You win!'):mine<theirs?(ot?'You lose in overtime':'You lose'):'Draw');
     this._renderMatchReport(report);
     const multi=this._online();
     const rematch=document.getElementById('fulltime-rematch-btn');
@@ -4977,7 +5019,7 @@ export default class GameScene extends Phaser.Scene {
     rematch.style.display=(!multi&&!inTournament&&!inStory&&this._lastMatchPayloads)?'':'none';
     cont.style.display=(inTournament||inStory)?'':'none';
     this._continueKind=inStory?'story':'tournament';
-    cont.textContent=inStory?'📖 Continue the story':'🏆 Back to the tournament';
+    cont.textContent=tr(inStory?'📖 Continue the story':'🏆 Back to the tournament');
     document.getElementById('confrontation-ui').style.display='none';
     document.getElementById('duel-reveal').style.display='none';
     document.getElementById('fulltime-panel').style.display='flex';
@@ -5408,6 +5450,16 @@ export default class GameScene extends Phaser.Scene {
     el.classList.toggle('low',pct<40);
   }
 
+  /** A banner title/outcome in this screen's language: plain English text,
+   *  or [template, values] — values named *_t are translated too (a move
+   *  that was a plain "Normal" action; technique names stay as they are). */
+  _resultText(v){
+    if(!v) return '';
+    if(!Array.isArray(v)) return tr(v);
+    const vars={...(v[1]||{})};
+    for(const k of Object.keys(vars)) if(k.endsWith('_t')) vars[k]=tr(String(vars[k]));
+    return tr(v[0],vars);
+  }
   _renderResultBanner(result,now){
     const el=document.getElementById('confrontation-result');
     if(result&&now<result.until){
@@ -5422,11 +5474,12 @@ export default class GameScene extends Phaser.Scene {
         // either goal line, off-screen from wherever the camera had
         // scrolled to follow play. Runs identically on host and client
         // since each has its own local camera to recentre.
-        if(result.title&&result.title.startsWith('⚽ GOAL!')) this._centerCameraOnField();
+        const head=Array.isArray(result.title)?result.title[0]:result.title;
+        if(head&&head.startsWith('⚽ GOAL!')) this._centerCameraOnField();
       }
-      document.getElementById('result-title').textContent=result.title||'';
+      document.getElementById('result-title').textContent=this._resultText(result.title);
       const out=document.getElementById('result-outcome');
-      out.textContent=(result.outcomeAt&&now>=result.outcomeAt)?result.outcome||'':'';
+      out.textContent=(result.outcomeAt&&now>=result.outcomeAt)?this._resultText(result.outcome):'';
       el.style.display='block';
     } else el.style.display='none';
   }
@@ -5500,7 +5553,7 @@ export default class GameScene extends Phaser.Scene {
       // The element sits next to the name, flagged when it's the one with
       // the edge, so a surprising result reads as "they had the element"
       // rather than as a coin flip.
-      const el=d.element?`<span class="duel-el${d.edge?' edge':''}">${ELEMENT_ICON[d.element]||''} ${d.element}${d.edge?' ▲':''}</span>`:'';
+      const el=d.element?`<span class="duel-el${d.edge?' edge':''}">${ELEMENT_ICON[d.element]||''} ${tr(d.element)}${d.edge?' ▲':''}</span>`:'';
       const rp=d.id?getPlayerById(d.id):null;
       const av=this._avatarFill(rp,this._css3(rp?this._rosterColor(rp):0x999999));
       // Whose side they're on, in the team's own colour.
@@ -5529,12 +5582,12 @@ export default class GameScene extends Phaser.Scene {
     const amA=confrontation.attackerRole===this.role, amD=confrontation.defenderRole===this.role;
     if(!amA&&!amD){panel.style.display='none';return;}
     panel.style.display='flex';
-    const reachTxt=confrontation.type==='shot'&&confrontation.keeperReach!=null?` · keeper reach ${Math.round(confrontation.keeperReach*100)}%`:'';
+    const reachTxt=confrontation.type==='shot'&&confrontation.keeperReach!=null?` · ${tr('keeper reach {n}%',{n:Math.round(confrontation.keeperReach*100)})}`:'';
     // Later stages of a shot the shooter already picked for (see _startShot),
     // or the defending side while the shooting side lines up a strike or a
     // chain: nothing to choose, just show what's happening.
-    const waiting=(amA&&confrontation.attackerLocked)?(confrontation.type==='block'?'A defender is in the way — waiting on them!':`You're through — waiting for the keeper!${reachTxt}`)
-      :(amD&&confrontation.solo)?(confrontation.type==='chain'?'A teammate is chaining the shot…':'Opponent is lining up the shot…')
+    const waiting=(amA&&confrontation.attackerLocked)?(confrontation.type==='block'?tr('A defender is in the way — waiting on them!'):tr("You're through — waiting for the keeper!")+reachTxt)
+      :(amD&&confrontation.solo)?tr(confrontation.type==='chain'?'A teammate is chaining the shot…':'Opponent is lining up the shot…')
       :null;
     if(waiting){
       document.getElementById('confrontation-title').textContent=waiting;
@@ -5551,11 +5604,11 @@ export default class GameScene extends Phaser.Scene {
     const relId=amA?confrontation.attackerId:confrontation.defenderId;
     const relRole=amA?confrontation.attackerRole:confrontation.defenderRole;
     const stats=this._statsFor(relRole,relId); const rp=relId?getPlayerById(relId):null;
-    document.getElementById('confrontation-title').textContent=isDuel?(amA?"Duel! You're being tackled":'Duel! Go for the tackle')
-      :isBlock?(amA?'A defender is in the way!':'Block the shot — needs a supertechnique!')
-      :type==='strike'?'Pick your spot on the goal, then your shot'
-      :type==='chain'?'Chain the shot! Add a supertechnique to its power'
-      :(amA?`Shoot for goal!${reachTxt}`:`Save the shot!${reachTxt}`);
+    document.getElementById('confrontation-title').textContent=isDuel?tr(amA?"Duel! You're being tackled":'Duel! Go for the tackle')
+      :isBlock?tr(amA?'A defender is in the way!':'Block the shot — needs a supertechnique!')
+      :type==='strike'?tr('Pick your spot on the goal, then your shot')
+      :type==='chain'?tr('Chain the shot! Add a supertechnique to its power')
+      :tr(amA?'Shoot for goal!':'Save the shot!')+reachTxt;
     // A block only stops anything with a supertechnique (see
     // _prepareConfrontReveal) — "normal" there just means the defender
     // deliberately does nothing, e.g. to save the PT for later.
@@ -5580,7 +5633,7 @@ export default class GameScene extends Phaser.Scene {
     // the wheel's glowing arrow would otherwise restart its animation.
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
-      const matchup=`<div class="conf-matchup">${side('You',stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,68)}${side(oppStats?.nickname||oppStats?.name||'Rival',oppStats)}</div>`;
+      const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,68)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
       info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}`:'';
     }
     // One button per technique this player has in the category — a player

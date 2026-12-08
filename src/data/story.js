@@ -10,6 +10,8 @@
 // fielding a team of strangers. The orders follow the games' stories as
 // closely as the roster allows; reordering a run is just editing its list.
 
+import { markProgressChanged } from './progress.js';
+
 const STORY_KEY = 'inazuma-clone:story:v1';
 
 /** A team needs this many of its own players to be a story opponent; any
@@ -128,10 +130,12 @@ export function recordStoryResult(state, myGoals, oppGoals, totalSteps) {
 
 export function saveStory(s) {
   try { localStorage.setItem(STORY_KEY, JSON.stringify(s)); } catch { /* storage unavailable */ }
+  markProgressChanged();
 }
 export function loadStory() {
   try { return JSON.parse(localStorage.getItem(STORY_KEY) || 'null'); } catch { return null; }
 }
 export function clearStory() {
   try { localStorage.removeItem(STORY_KEY); } catch { /* storage unavailable */ }
+  markProgressChanged();
 }

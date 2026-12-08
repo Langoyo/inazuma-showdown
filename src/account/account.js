@@ -11,8 +11,13 @@
 //   copy is still the one the game reads and writes; every write is also
 //   sent to the account. On sign-in the account's profile replaces the
 //   browser's, or, on the very first sign-in, the browser's is uploaded.
+// - Tournament and story progress (src/data/progress.js) and settings (the
+//   language) go to the account the same way. For progress, of the
+//   browser's copy and the account's, the newer one wins.
 import { getAccountBackend, accountErrorMessage, USERNAME_RE } from './firebase.js';
 import { generateGuestName } from './guestName.js';
+import { t as tr, getLanguage } from '../i18n/index.js';
+import { PROGRESS_EVENT, readProgress, writeProgress } from '../data/progress.js';
 
 const GUEST_KEY = 'inazuma-clone:guest-name:v1';
 const GUEST_TAG_KEY = 'inazuma-clone:guest-tag:v1';
@@ -34,6 +39,8 @@ export class AccountController {
    * @param {(p: object) => void} hooks.replaceProfile  overwrite it (without sending it back up)
    * @param {(raw: any) => object} hooks.cleanProfile
    * @param {() => void} hooks.onIdentity       name or sign-in state changed
+   * @param {() => void} [hooks.onProgressReplaced]  the account's tournament/story progress was loaded
+   * @param {(s: object) => void} [hooks.applySettings]  the account's settings were loaded
    */
   constructor(hooks) {
     this.hooks = hooks;
@@ -43,8 +50,11 @@ export class AccountController {
     this.tag = null;
     this.words = null;
     this.backend = null;
-    this.pending = Promise.resolve();
+    this.pending = new Set();
     this._bindUi();
+    if (typeof window !== 'undefined') {
+      window.addEventListener(PROGRESS_EVENT, () => { if (this.isSignedIn()) this._uploadProgress(); });
+    }
     this._render();
     this.ready = this._init();
   }
@@ -119,16 +129,43 @@ export class AccountController {
   }
 
   _upload(profile) {
-    const uid = this.user.uid;
-    this.pending = Promise.resolve(this.backend.saveProfile(uid, profile)).catch((err) => {
-      console.warn('[account] could not save the profile:', err);
-    });
-    return this.pending;
+    return this._track(this.backend.saveProfile(this.user.uid, profile), 'the profile');
   }
 
-  /** Waits (briefly) for the last save, e.g. before the reload that ends a match. */
+  _uploadProgress() {
+    const p = readProgress();
+    return this._track(this.backend.saveProgress?.(this.user.uid, p), 'tournament/story progress');
+  }
+
+  /** Called when a setting (the language) changes. */
+  settingsChanged(settings) {
+    if (!this.isSignedIn()) return;
+    this._track(this.backend.saveSettings?.(this.user.uid, settings), 'settings');
+  }
+
+  /** Keeps a save in flight until it settles, so flush() can wait for it. */
+  _track(promise, what) {
+    const p = Promise.resolve(promise).catch((err) => console.warn(`[account] could not save ${what}:`, err));
+    this.pending.add(p);
+    p.finally(() => this.pending.delete(p));
+    return p;
+  }
+
+  /** Waits (briefly) for the saves in flight, e.g. before the reload that ends a match. */
   flush() {
-    return Promise.race([this.pending, new Promise((r) => setTimeout(r, FLUSH_TIMEOUT_MS))]);
+    return Promise.race([Promise.all([...this.pending]), new Promise((r) => setTimeout(r, FLUSH_TIMEOUT_MS))]);
+  }
+
+  /** Brings the newer of the two progress copies to both sides. */
+  _syncProgress(cloud) {
+    const local = readProgress();
+    const cloudAt = Number(cloud?.savedAt) || 0;
+    if (cloud && cloudAt > local.savedAt) {
+      writeProgress(cloud);
+      this.hooks.onProgressReplaced?.();
+    } else if (local.savedAt > cloudAt) {
+      this._uploadProgress();
+    }
   }
 
   async _onUser(user) {
@@ -162,15 +199,19 @@ export class AccountController {
     this.tag = /^\d{4}$/.test(acc.tag || '') ? acc.tag : '0000';
     if (acc.profile) {
       this.hooks.replaceProfile({ ...this.hooks.cleanProfile(acc.profile), playerName: acc.username });
-      this._message(`Welcome back, ${acc.username}.`);
+      this._message(tr('Welcome back, {name}.',{name:acc.username}));
     } else {
       const p = { ...this.hooks.readProfile(), playerName: acc.username };
       this.hooks.replaceProfile(p);
       this.state = 'signedIn';
       this._upload(p);
-      this._message(`Your profile is now saved to your account, ${acc.username}.`);
+      this._message(tr('Your profile is now saved to your account, {name}.',{name:acc.username}));
     }
     this._setState('signedIn');
+    this._syncProgress(acc.progress);
+    // The account's language wins; an account without one takes this browser's.
+    if (acc.settings?.lang) this.hooks.applySettings?.(acc.settings);
+    else this.settingsChanged({ lang: getLanguage() });
     this.hooks.onIdentity();
   }
 
@@ -194,7 +235,7 @@ export class AccountController {
     $('account-username-label').textContent = this.isSignedIn() ? this.handle() : '';
     $('account-guest-tag').textContent = `#${this.guestTag()}`;
     $('account-email-label').textContent = this.user?.email || '';
-    const label = this.isSignedIn() ? `👤 ${this.handle()}` : '👤 Guest';
+    const label = this.isSignedIn() ? `👤 ${this.handle()}` : tr('👤 Guest');
     document.querySelectorAll('.account-open-btn').forEach((b) => { b.textContent = label; });
   }
 
@@ -221,7 +262,7 @@ export class AccountController {
       const [email] = creds();
       if (!email) throw Object.assign(new Error('Type your email first, then press "Forgot password?".'), { code: '' });
       await this.backend.resetPassword(email);
-      this._message(`If there's an account for ${email}, a reset link is on its way.`);
+      this._message(tr("If there's an account for {email}, a reset link is on its way.",{email}));
     }));
     $('account-username-btn').addEventListener('click', () => this._run(async () => {
       const name = $('account-username').value.trim();

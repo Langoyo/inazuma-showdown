@@ -17,16 +17,20 @@
 // played out on the pitch — otherwise a modest 8-team knockout would mean
 // manually playing 7 full matches to see your own 3.
 
+import { markProgressChanged } from './progress.js';
+
 const TOURNAMENT_KEY = 'inazuma-clone:tournament:v1';
 
 export function saveTournament(t) {
   try { localStorage.setItem(TOURNAMENT_KEY, JSON.stringify(t)); } catch { /* storage unavailable */ }
+  markProgressChanged();
 }
 export function loadTournament() {
   try { return JSON.parse(localStorage.getItem(TOURNAMENT_KEY) || 'null'); } catch { return null; }
 }
 export function clearTournament() {
   try { localStorage.removeItem(TOURNAMENT_KEY); } catch { /* storage unavailable */ }
+  markProgressChanged();
 }
 
 function shuffle(arr, rng = Math.random) {

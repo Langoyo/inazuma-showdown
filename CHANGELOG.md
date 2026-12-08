@@ -4,6 +4,39 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Languages, and tournament/story progress in your account
+- **Five languages:** English, Spanish, French, German and Portuguese.
+  - The first visit picks the browser's language if it's one of them,
+    otherwise English.
+  - A 🌐 selector on the home screen changes it. Your choice is remembered
+    in the browser and, when you're signed in, in your account, so it
+    follows you to other devices.
+  - Changing it reloads the page. It's only offered on the home screen,
+    where there's nothing to lose.
+  - The interface is translated: menus, buttons, help texts, match
+    banners, the duel panel, the full-time report, account messages.
+    Player, team and supertechnique names stay as they are. Story texts
+    (run names and notes) also stay in English for now.
+  - How it works (`src/i18n/`): the English text is the key into each
+    language's dictionary, so anything not translated yet simply shows in
+    English. `index.html` is translated once at start-up. In-match banners
+    travel from host to guest as English templates with their values, and
+    each screen fills them in its own language.
+- **Tournament and story progress is saved in your account**, alongside
+  the profile.
+  - Every save or clear of a run is also sent to the account.
+  - On sign-in, the newer of the two copies (this browser's or the
+    account's) wins.
+  - Each run is stored as JSON text, because Firestore can't hold the
+    nested arrays a bracket is made of.
+  - `firestore.rules` now allows `progress` and `settings` on your own
+    user document. **Deploy the rules again** (`npm run deploy:rules`), or
+    those saves are refused.
+- Tests: `i18n.spec.js` (browser language, fallback, the selector,
+  dictionary completeness, banners per screen); `accounts.spec.js`
+  (progress up and down with the newer copy winning, the language going
+  to and coming from the account).
+
 ## Multiplayer: the guest's duel countdown, and pausing until both close
 - **The technique countdown now drains for both players.** Every deadline
   in the match (a duel's 20s, the result banner, stuns) is stamped on the

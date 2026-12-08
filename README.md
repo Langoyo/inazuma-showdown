@@ -36,8 +36,8 @@ Accounts are optional: without Firebase settings the game runs exactly the
 same, with every player a guest and the profile kept in the browser. With
 them, players can sign in with Google or email, pick a username
 (`Name#1234`), and their saved squads, record and trophies follow them to
-any device. Only the profile lives in Firebase; multiplayer still runs peer
-to peer.
+any device, as do their tournament and story progress and their
+language. Only that lives in Firebase; multiplayer still runs peer to peer.
 
 What's where:
 - `src/account/` — sign-in, the account panel, profile sync, guest names.
@@ -89,6 +89,17 @@ bundle, as on any Firebase site. What protects the data is
 `users/<their uid>` is allowed, reading `users/<someone else>` is denied,
 and creating `usernames/mark#3128` with `{uid: <their uid>}` is allowed only
 while it doesn't exist.
+
+## Languages
+
+The interface is in English, Spanish, French, German and Portuguese
+(`src/i18n/`). English is the source: every string in the code and in
+`index.html` is written in English, and that text is the key into
+`es.js`, `fr.js`, `de.js` and `pt.js`. To translate a new string, wrap it
+in `tr('…')` in the code (static HTML needs nothing) and add the same
+English text with its translation to each of the four files. Anything
+missing just shows in English. `tests/i18n.spec.js` checks that all four
+have the same keys and `{placeholders}`.
 
 ## Running the tests
 

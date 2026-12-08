@@ -13,7 +13,9 @@
 // Firestore layout:
 //   usernames/{lowercase name}#{tag} → { uid }   one per name+tag ("mark#3128"),
 //                                                so handles are unique
-//   users/{uid} → { username, tag, profile, updatedAt }
+//   users/{uid} → { username, tag, profile, progress, settings, updatedAt }
+//     progress: { tournament, story (JSON text or null), savedAt }
+//     settings: { lang }
 
 /** A setting as Firebase wants it, even if it was pasted with the rest of
  *  the console's snippet around it (`"x.firebaseapp.com",  databaseURL: …`):
@@ -26,6 +28,8 @@ export function cleanConfigValue(value, { host = false } = {}) {
   if (host) v = v.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
   return v;
 }
+
+import { t as tr } from '../i18n/index.js';
 
 const RAW = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -82,7 +86,7 @@ export function accountErrorMessage(err) {
     'auth/unauthorized-domain': "Google sign-in isn't available on this address (previews) — use email instead.",
     'auth/network-request-failed': 'No connection — try again when you are online.',
   };
-  return known[code] || err?.message || 'Something went wrong.';
+  return known[code] ? tr(known[code]) : (err?.message ? tr(err.message) : tr('Something went wrong.'));
 }
 
 let backendPromise = null;
@@ -157,5 +161,14 @@ async function createFirebaseBackend() {
 
     saveProfile: (uid, profile) =>
       fs.setDoc(userRef(uid), { profile, updatedAt: fs.serverTimestamp() }, { merge: true }),
+    // Each run is stored as its JSON text: Firestore can't hold the nested
+    // arrays a bracket is made of.
+    saveProgress: (uid, progress) =>
+      fs.setDoc(userRef(uid), {
+        progress: { tournament: progress.tournament ?? null, story: progress.story ?? null, savedAt: progress.savedAt || Date.now() },
+        updatedAt: fs.serverTimestamp(),
+      }, { merge: true }),
+    saveSettings: (uid, settings) =>
+      fs.setDoc(userRef(uid), { settings, updatedAt: fs.serverTimestamp() }, { merge: true }),
   };
 }
