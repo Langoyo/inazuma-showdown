@@ -4,6 +4,23 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Browse Players fits the screen
+- **No scrolling to reach the page buttons.** A page used to be 30
+  players, so ◂ Prev / Next ▸ sat far below the screen. Each page now
+  holds as many players as fit (`_pickPageSize`), so the buttons are always
+  in view, with more pages to flip through instead. It re-fits when the
+  drawer opens, the filters fold, or the window is resized or rotated.
+- **Nothing spills sideways.** In the phone drawer, players are listed one
+  per row, so names aren't cut off. The filters are compact: search on its
+  own row, then two per row. On a short screen (a phone on its side) the
+  filters start folded.
+- **Tapping outside the drawer closes it**, including the pitch beside it.
+  Tapping a pitch or bench spot still keeps it open, since that's how you
+  pick which spot the list fills.
+- Tests: `squad-editor.spec.js` (the page fits with the buttons in view at
+  four phone sizes and on desktop, and grows with a taller window; the new
+  close rule).
+
 ## Languages, and tournament/story progress in your account
 - **Five languages:** English, Spanish, French, German and Portuguese.
   - The first visit picks the browser's language if it's one of them,

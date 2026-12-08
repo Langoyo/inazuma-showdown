@@ -360,6 +360,26 @@
     @media (max-width: 899px) {
       #squad-players-drawer-close { display: block; }
     }
+    /* Inside the narrow drawer: one player per row, so names fit, and one
+       filter per row, so nothing is squeezed or spills sideways. How many
+       players a page holds is worked out from the space left (see
+       _pickPageSize), so the page buttons are always in view. */
+    @media (max-width: 899px) {
+      #squad-players-view.drawer-open { overflow-x: hidden; padding: 8px 10px; }
+      #squad-players-view.drawer-open #squad-pick-list { grid-template-columns: 1fr; max-width: none; gap: 6px; }
+      #squad-players-view.drawer-open .pick-card { padding: 4px 6px; }
+      /* Search on its own row, then two filters per row, all short. */
+      #squad-players-view.drawer-open #squad-search-row { max-width: none; gap: 6px; }
+      #squad-players-view.drawer-open #squad-search-row .filter-field,
+      #squad-players-view.drawer-open #squad-sort-select { flex: 1 1 calc(50% - 3px); min-width: 0; }
+      #squad-players-view.drawer-open #squad-search-row .filter-field:first-child { flex-basis: 100%; }
+      #squad-players-view.drawer-open #squad-search-row input,
+      #squad-players-view.drawer-open #squad-search-row select { padding: 3px 6px; font-size: 12px; border-width: 3px; }
+      #squad-players-view.drawer-open .filter-reset-btn { width: 22px; font-size: 10px; }
+      #squad-players-view.drawer-open #squad-whole-team-btn { flex: 1 1 100%; font-size: 11px; padding: 2px 6px; }
+      #squad-players-view.drawer-open #squad-filters-toggle { max-width: none; margin-bottom: 6px; }
+      #squad-players-view.drawer-open #pick-pager { margin-top: 6px !important; }
+    }
     #pick-scope {
       display: none; align-items: center; gap: 8px; flex-wrap: wrap;
       font-size: 12px; margin-bottom: 6px; padding: 6px 8px;

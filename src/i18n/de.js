@@ -343,4 +343,6 @@ export default {
   "{n} blocks": "{n} Blocks",
   "Language": "Sprache",
   "Room:": "Raum:",
+  "▸ Filters": "▸ Filter",
+  "{n} players": "{n} Spieler",
 };

@@ -1301,6 +1301,18 @@ export default class GameScene extends Phaser.Scene {
       });
     });
     document.getElementById('squad-filters-toggle').addEventListener('click',()=>this._toggleSquadFilters());
+    // A rotated phone or a resized window has room for a different number
+    // of players per page.
+    // Also whenever the list itself changes size: the editor or drawer
+    // opening (the list can't be measured while hidden), filters folding.
+    let refit=null;
+    const scheduleRefit=()=>{ clearTimeout(refit); refit=setTimeout(()=>{ if(document.getElementById('squad-editor-panel').style.display==='flex') this._renderPickList(); },120); };
+    window.addEventListener('resize',scheduleRefit);
+    if(typeof ResizeObserver!=='undefined'){
+      let lastW=0;
+      new ResizeObserver(([entry])=>{ const w=Math.round(entry.contentRect.width); if(w&&w!==lastW){ lastW=w; scheduleRefit(); } }).observe(document.getElementById('squad-pick-list'));
+      new ResizeObserver(scheduleRefit).observe(document.getElementById('squad-filters-body'));
+    }
     document.getElementById('pick-prev-btn').addEventListener('click',()=>{ this._pickPage=Math.max(0,this._pickPage-1); this._renderPickList(); });
     document.getElementById('pick-next-btn').addEventListener('click',()=>{ this._pickPage++; this._renderPickList(); });
     document.getElementById('squad-remove-btn').addEventListener('click',()=>this._removeSelectedFromSquad());
@@ -1328,16 +1340,14 @@ export default class GameScene extends Phaser.Scene {
     document.querySelectorAll('#squad-side-tabs .squad-side-tab').forEach(btn=>btn.addEventListener('click',()=>this._setEditSide(btn.dataset.side)));
     document.querySelectorAll('.view-tab').forEach(btn=>btn.addEventListener('click',()=>this._toggleSquadSection(btn.dataset.view)));
     document.getElementById('squad-players-drawer-close').addEventListener('click',()=>this._toggleSquadSection('players'));
-    // Tapping outside the drawer closes it too, same as a typical modal/
-    // drawer backdrop — not just the dedicated ✕. "Outside" means outside
-    // #squad-columns entirely (both the drawer *and* the pitch/bench
-    // beside it), not just outside the drawer element itself: the visible
-    // sliver of pitch is there so a bench/pitch spot can be armed and then
-    // filled from the still-open drawer in one flow (see the bench-slots
-    // test), and closing on that same tap would break exactly that. Only
-    // below 900px, where it's actually a drawer overlaying something else;
-    // above that it's a normal always-visible column, and clicking the
-    // pitch beside it was never meant to hide it.
+    // Tapping anywhere outside the drawer closes it, same as a typical
+    // modal/drawer backdrop — not just the dedicated ✕ — including the
+    // sliver of pitch beside it. Tapping a pitch or bench *spot* there
+    // doesn't: that's how you pick which spot to fill from the open list
+    // (see the bench-slots test). Only below 900px, where it's actually a
+    // drawer overlaying something else; above that it's a normal
+    // always-visible column, and clicking the pitch beside it was never
+    // meant to hide it.
     document.addEventListener('click',(e)=>{
       if(window.innerWidth>=900) return;
       if(!this.squadSectionOpen?.players) return;
@@ -1350,14 +1360,16 @@ export default class GameScene extends Phaser.Scene {
       // that very much was. composedPath() is fixed at dispatch time, so
       // it still reflects where the click actually happened.
       const path=e.composedPath();
-      const columns=document.getElementById('squad-columns');
+      const drawer=document.getElementById('squad-players-view');
       const openToggle=document.querySelector('button[data-view="players"]');
       const statPanel=document.getElementById('player-stat-panel');
-      // The stat panel is a fixed overlay outside #squad-columns (so it can
-      // sit centred over the whole screen, drawer or not) — closing it via
-      // its × button is a click outside #squad-columns too, and without this
-      // check it fell through to here and closed the drawer as a side effect.
-      if(path.includes(columns)||path.includes(openToggle)||path.includes(statPanel)) return;
+      // The stat panel is a fixed overlay outside the drawer (so it can sit
+      // centred over the whole screen) — closing it via its × button is a
+      // click outside the drawer too, and without this check it closed the
+      // drawer as a side effect. A pitch or bench spot is how you choose
+      // which spot the list fills, so tapping one keeps the list open.
+      const onPin=path.some(el=>el.classList?.contains('slot-pin')||el.classList?.contains('bench-pin'));
+      if(path.includes(drawer)||path.includes(openToggle)||path.includes(statPanel)||onPin) return;
       this._toggleSquadSection('players');
     });
     document.getElementById('profile-name').addEventListener('change',e=>this._profileSetPlayerName(e.target.value));
@@ -1685,14 +1697,26 @@ export default class GameScene extends Phaser.Scene {
   /** Filters within the "Browse Players" list are their own, independent
    *  collapsible — defaults open (see _initSquadEditor), separate from
    *  whether the whole "players" section itself is open. */
-  _toggleSquadFilters(){
+  _toggleSquadFilters(byUser=true){
+    if(byUser) this._filtersTouched=true;
     const body=document.getElementById('squad-filters-body');
     const hidden=body.classList.toggle('filters-hidden');
-    document.getElementById('squad-filters-toggle').textContent=hidden?'▸ Filters':'▾ Filters';
+    document.getElementById('squad-filters-toggle').textContent=tr(hidden?'▸ Filters':'▾ Filters');
+    this._renderPickList(); // more or less room for players: re-fit the page
   }
   _setSquadSection(view,open){
     if(this.squadSectionOpen[view]===open) return;
     this.squadSectionOpen[view]=open;
+    // The list was hidden, so its page size couldn't be measured: re-fit
+    // it once it's on screen.
+    if(view==='players'&&open){
+      // On a short screen (a phone on its side) the filters alone would
+      // fill the drawer: start them folded there, unless you've opened or
+      // closed them yourself.
+      const body=document.getElementById('squad-filters-body');
+      if(!this._filtersTouched&&window.innerWidth<900&&window.innerHeight<520&&!body.classList.contains('filters-hidden')) this._toggleSquadFilters(false);
+      requestAnimationFrame(()=>this._renderPickList());
+    }
     // An empty spot is only ever armed to be filled from this list (see
     // _armEmptySpot), so closing the list without picking anyone is a
     // change of mind — leave it armed and the *next* tap on another empty
@@ -2397,13 +2421,38 @@ export default class GameScene extends Phaser.Scene {
    *  otherwise a narrowed search could leave you stranded on a page past
    *  the end, looking at an empty list with no clue why. */
   _renderPickListReset(){ this._pickPage=0; this._renderPickList(); }
+  /** How many players a page holds: as many rows as fit between the top of
+   *  the list and the bottom of what's on screen (the drawer's bottom on a
+   *  phone, the confirm bar on a wide screen), leaving room for the page
+   *  buttons — so the list never has to be scrolled to reach them. At
+   *  least one row. Measured from a card already drawn (their height
+   *  varies with the layout); while the list is hidden, the last answer. */
+  _pickPageSize(){
+    const list=document.getElementById('squad-pick-list');
+    const fallback=this._pickPageSizeLast||12;
+    if(!list||!list.offsetParent) return fallback;
+    const drawer=document.getElementById('squad-players-view');
+    const inDrawer=drawer.classList.contains('drawer-open')&&getComputedStyle(drawer).position==='fixed';
+    const scroller=inDrawer?drawer:document.getElementById('squad-editor-panel');
+    const gap=8;
+    const cols=Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);
+    const card=list.querySelector('.pick-card');
+    const rowH=(card?card.getBoundingClientRect().height:74)+gap;
+    // The list's top as if the panel were scrolled to its start, so the
+    // answer doesn't change with how far down you've scrolled.
+    const top=list.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
+    const pagerH=(document.getElementById('pick-pager')?.offsetHeight||40)+12;
+    const reserve=inDrawer?8:(document.getElementById('confirm-bar')?.offsetHeight||70)+8;
+    const rows=Math.max(1,Math.floor((scroller.clientHeight-top-pagerH-reserve+gap)/rowH));
+    return (this._pickPageSizeLast=rows*cols);
+  }
   _renderPickList(){
     const list=document.getElementById('squad-pick-list');
     const q=(document.getElementById('squad-search').value||'').toLowerCase();
     const gf=document.getElementById('squad-game-filter').value;
     const {team:tfTeam,game:tfGame}=this._parseTeamFilter(document.getElementById('squad-team-filter').value);
     const sortKey=document.getElementById('squad-sort-select').value;
-    const inSquad=this._allInSquad(); const PAGE_SIZE=30;
+    const inSquad=this._allInSquad(); const PAGE_SIZE=this._pickPageSize();
     const sel=this._squadSel;
     // _pickPosFilter is the "scope" lock set when tapping an empty pitch
     // spot (narrows to that slot's role, with its own banner/clear button
@@ -2425,7 +2474,7 @@ export default class GameScene extends Phaser.Scene {
     matches.sort(sorters[sortKey]||sorters.rating);
     const pageCount=Math.max(1,Math.ceil(matches.length/PAGE_SIZE));
     this._pickPage=Phaser.Math.Clamp(this._pickPage,0,pageCount-1);
-    document.getElementById('pick-count').textContent=`${matches.length} players`;
+    document.getElementById('pick-count').textContent=tr('{n} players',{n:matches.length});
     document.getElementById('pick-page-info').textContent=tr('Page {n}/{total}',{n:this._pickPage+1,total:pageCount});
     document.getElementById('pick-prev-btn').disabled=this._pickPage<=0;
     document.getElementById('pick-next-btn').disabled=this._pickPage>=pageCount-1;
@@ -2444,6 +2493,12 @@ export default class GameScene extends Phaser.Scene {
       list.appendChild(card);
     });
     document.getElementById('squad-whole-team-btn').disabled=!gf&&!tfTeam;
+    // Now that cards are drawn, check the page size against their real
+    // height, and redraw once if it was off (keeping the same players in view).
+    if(!this._pickRefitting){
+      const fit=this._pickPageSize();
+      if(fit!==PAGE_SIZE){ this._pickRefitting=true; this._pickPage=Math.floor(this._pickPage*PAGE_SIZE/fit); this._renderPickList(); this._pickRefitting=false; }
+    }
   }
 
   /** Fills the XI from `pool` so every slot gets someone who actually plays

@@ -343,4 +343,6 @@ export default {
   "{n} blocks": "{n} contres",
   "Language": "Langue",
   "Room:": "Salle :",
+  "▸ Filters": "▸ Filtres",
+  "{n} players": "{n} joueurs",
 };

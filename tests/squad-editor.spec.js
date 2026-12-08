@@ -263,6 +263,46 @@ test.describe('position-relevant stats on a search-list card', () => {
 });
 
 test.describe('player list pagination', () => {
+  // The page holds as many players as fit, so the page buttons are always
+  // in view: no scrolling, nothing spilling sideways, no names cut off.
+  const fits = (page) => page.evaluate(() => {
+    const d = document.getElementById('squad-players-view');
+    const inDrawer = getComputedStyle(d).position === 'fixed';
+    const sc = inDrawer ? d : document.getElementById('squad-editor-panel');
+    const bottom = inDrawer ? d.getBoundingClientRect().bottom : document.getElementById('confirm-bar').getBoundingClientRect().top;
+    const names = [...document.querySelectorAll('#squad-pick-list .pick-name')];
+    return {
+      cards: names.length,
+      pagerInView: document.getElementById('pick-pager').getBoundingClientRect().bottom <= bottom,
+      drawerScrolls: inDrawer && d.scrollHeight > d.clientHeight + 2,
+      sideways: sc.scrollWidth > sc.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth,
+      cut: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
+    };
+  });
+  for (const [w, h] of [[390, 800], [360, 640], [420, 900], [800, 400]]) {
+    test(`the phone drawer fits its page without scrolling (${w}×${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await waitForRosterLoaded(page);
+      await page.click('button[data-view="players"]');
+      await page.waitForTimeout(400);
+      const r = await fits(page);
+      expect(r.cards).toBeGreaterThan(0);
+      expect(r).toMatchObject({ pagerInView: true, drawerScrolls: false, sideways: false, cut: 0 });
+    });
+  }
+  test('on a wide screen the page fits above the confirm bar, and grows with the window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await waitForRosterLoaded(page);
+    await page.waitForTimeout(400);
+    const small = await fits(page);
+    expect(small).toMatchObject({ pagerInView: true, sideways: false });
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.waitForTimeout(500);
+    const tall = await fits(page);
+    expect(tall.pagerInView).toBe(true);
+    expect(tall.cards).toBeGreaterThan(small.cards);
+  });
+
   test('pages through results and resets to page 1 on a new search', async ({ page }) => {
     await waitForRosterLoaded(page);
     // Below 900px, Browse Players is a drawer that starts closed (see
@@ -489,7 +529,7 @@ test.describe('collapsible Formation / Browse Players sections', () => {
     await expect(page.locator('#squad-editor')).not.toHaveClass(/hidden-section/);
   });
 
-  test('tapping outside the drawer closes it, but tapping the pitch/bench beside it does not', async ({ page }) => {
+  test('tapping anywhere outside the drawer closes it, except a pitch/bench spot', async ({ page }) => {
     await waitForRosterLoaded(page);
     await page.click('button[data-view="players"]');
     await page.waitForTimeout(100);
@@ -500,17 +540,23 @@ test.describe('collapsible Formation / Browse Players sections', () => {
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
 
-    // Nor is a tap on the pitch/bench sliver still visible beside it —
-    // that's meant to stay usable (arm a bench spot, then pick from the
-    // still-open drawer), not dismiss the drawer out from under it. The
-    // bench-slots test above already exercises this exact combo end to
-    // end; this just checks the drawer itself doesn't close mid-way.
+    // A pitch/bench spot in the sliver beside it is how you pick which spot
+    // to fill from the open list, so it stays open (the bench-slots test
+    // exercises that combo end to end).
     await page.locator('#bench-strip .bench-pin.empty').first().click();
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
 
-    // A tap genuinely outside both (the panel's top-left corner, above and
-    // left of the pitch, which the drawer doesn't reach) does close it.
+    // The pitch around the spots is "outside": it closes.
+    const pitch = await page.locator('#formation-pitch').boundingBox();
+    await page.mouse.click(pitch.x + 6, pitch.y + pitch.height / 2);
+    await page.waitForTimeout(100);
+    await expect(page.locator('#squad-players-view')).toHaveClass(/hidden-section/);
+
+    // So does the rest of the screen.
+    await page.click('button[data-view="players"]');
+    await page.waitForTimeout(100);
+    await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
     await page.mouse.click(10, 10);
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).toHaveClass(/hidden-section/);
