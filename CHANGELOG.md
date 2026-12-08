@@ -4,6 +4,25 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Multiplayer: the guest's duel countdown, and pausing until both close
+- **The technique countdown now drains for both players.** Every deadline
+  in the match (a duel's 20s, the result banner, stuns) is stamped on the
+  host's clock, and each page's clock starts when it loaded. The guest
+  compared them with its own, so its bar sat empty (or full) by however far
+  apart the two pages were opened. The host now sends its clock with every
+  state, and the guest reads those deadlines on it (`_hostTime`). Stunned
+  players also grey out for the right length of time on the guest.
+- **The team panel pause lasts until both players close it.** Either
+  player opening it still opens it on both screens and pauses. Closing now
+  only closes yours, and the match resumes once both have. Meanwhile the
+  one who closed sees "⏸ Paused — waiting for *Rival* to close their team
+  panel". Solo vs AI resumes as soon as you close (the AI has no panel), and
+  so does a match whose rival drops out with theirs open.
+- Tests: `networking.spec.js` (a guest whose clock is ten minutes behind
+  still sees half its countdown left and the right stuns; the host stays
+  paused until both have closed, in either order; what the guest shows for
+  each combination).
+
 ## Accounts, names instead of room codes, a Ko-fi link
 - **Accounts (Firebase, optional).** Sign in with Google or email and pick
   a username. Your saved squads, career record and trophies are then kept

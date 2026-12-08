@@ -627,6 +627,11 @@
 
     #confirm-squad-btn { padding: 10px 24px; font-size: 14px; }
     #squad-status { font-size: 13px; opacity: 0.9; }
+    #pause-wait-banner {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 29;
+      max-width: calc(100vw - 32px); padding: 8px 14px; font-size: 12px; text-align: center;
+      background: var(--panel); border: 3px solid #000;
+    }
     #mp-rival-banner {
       font-size: 13px; padding: 6px 12px; margin: 4px 0 2px; border: 3px solid #000;
       background: var(--panel-2); text-align: center; max-width: 100%; overflow-wrap: anywhere;
@@ -707,6 +712,7 @@
       <div id="account-msg"></div>
     </div>
   </div>
+  <div id="pause-wait-banner" style="display:none;"></div>
   <div id="game-container"></div>
   <div id="sp-bar-wrap">PT: <span id="sp-value">100/100</span> &nbsp;·&nbsp; STA: <span id="stamina-value">100%</span></div>
 

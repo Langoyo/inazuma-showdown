@@ -637,6 +637,7 @@ export default class GameScene extends Phaser.Scene {
     this.pendingShoot=false; this.pendingPass=null;
     this.pendingChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingTeamPanelRequest=null; this.subSel=null; this._squadSel=null;
     this.teamPanelOpen=false;
+    this.teamPanel={A:false,B:false}; // whose team panel is open (host-authoritative)
     // Which side the mid-match team panel shows — purely local UI state,
     // never networked, since each player can independently peek at the
     // rival's read-only formation without affecting the other screen.
@@ -3366,7 +3367,7 @@ export default class GameScene extends Phaser.Scene {
    *  the panel open on both screens. The DOM is toggled optimistically here
    *  for whoever clicked (instant feedback), but `teamPanelOpen` itself —
    *  the authoritative, network-synced flag — is only ever set by
-   *  _setTeamPanelOpen, once the host actually processes the request (its
+   *  _teamPanelRequest, once the host actually processes the request (its
    *  own, or the other side's via input). Setting it here too would make
    *  that later call see "no change" and skip pausing entirely. */
   _openSubPanel(){
@@ -3380,16 +3381,31 @@ export default class GameScene extends Phaser.Scene {
     this.subSel=null;
     document.getElementById('sub-panel').style.display='none';
   }
-  /** Host-authoritative: applies an open/close request from either side
-   *  (its own click, or the client's via input), pausing/resuming the
-   *  match and mirroring the panel's visibility onto the host's own
-   *  screen too, so a request from either player forces both. */
-  _setTeamPanelOpen(open){
-    if(!!this.teamPanelOpen===!!open) return;
-    this.teamPanelOpen=!!open;
-    this._setPaused(this.teamPanelOpen);
-    document.getElementById('sub-panel').style.display=this.teamPanelOpen?'flex':'none';
-    if(this.teamPanelOpen){ this.subSel=null; this._subPanelSig=null; this._setSubPanelSide('me'); }
+  /** Host-authoritative: applies an open/close request from one side (its
+   *  own click, or the client's via input). Opening forces the panel up on
+   *  both screens and pauses; closing only closes that side's, and the match
+   *  stays paused until both players have closed theirs. The AI has no
+   *  panel, so solo resumes as soon as you close yours, and so does a match
+   *  whose rival dropped out with theirs open (see _applySquadRequests). */
+  _teamPanelRequest(side,open,rivalHuman){
+    const tp=this.teamPanel;
+    if(open){ tp.A=true; tp.B=!!rivalHuman; }
+    else tp[side]=false;
+    if(!rivalHuman) tp.B=false;
+    this._applyTeamPanel();
+  }
+  /** Shows this side's panel (or the "waiting for your rival" banner) and,
+   *  on the host, pauses while either is open. */
+  _applyTeamPanel(){
+    const tp=this.teamPanel, mine=this.role==='B'?tp.B:tp.A, theirs=this.role==='B'?tp.A:tp.B;
+    const wasOpen=document.getElementById('sub-panel').style.display==='flex';
+    this.teamPanelOpen=tp.A||tp.B;
+    if(this.role!=='B') this._setPaused(this.teamPanelOpen);
+    document.getElementById('sub-panel').style.display=mine?'flex':'none';
+    if(mine&&!wasOpen){ this.subSel=null; this._subPanelSig=null; this._setSubPanelSide('me'); }
+    const banner=document.getElementById('pause-wait-banner');
+    banner.style.display=!mine&&theirs?'block':'none';
+    if(!mine&&theirs) banner.textContent=`⏸ Paused — waiting for ${this.rivalPlayerName||'your rival'} to close their team panel`;
   }
 
   /** Holds the simulation still without stopping the scene: Matter stops
@@ -3459,8 +3475,8 @@ export default class GameScene extends Phaser.Scene {
         st.textContent="👁 Rival's formation — read-only. Press and hold a player to see their stats";
         st.className='';
       } else {
-        // Opening this panel always pauses the match now, for both players
-        // (see _setTeamPanelOpen) — so whenever it's showing, this is true.
+        // Opening this panel always pauses the match, for both players, until
+        // both have closed it (see _teamPanelRequest).
         st.textContent='⏸ Match paused — make as many changes as you like, then close';
         st.className='paused';
       }
@@ -3834,7 +3850,14 @@ export default class GameScene extends Phaser.Scene {
   // ════════════════════════════════════════════════════════════════════
   // Physics helpers
   // ════════════════════════════════════════════════════════════════════
-  _isStunned(id,now){ return (this.stunMap.get(id)||0)>now; }
+  _isStunned(id,now){ return (this.stunMap.get(id)||0)>this._hostTime(now); }
+  /** A local time on the host's clock. Every deadline in the match state
+   *  (a duel's countdown, the result banner, stuns) is a host time, and each
+   *  page's clock starts when it loaded, so the guest's runs behind or ahead
+   *  by however far apart the two pages were opened — its countdown bar sat
+   *  empty (or full). The host sends its clock with every state; the guest
+   *  keeps the difference. The host, and solo, are already on it. */
+  _hostTime(now){ return this.role==='B'&&this._hostClockOffset!=null?now+this._hostClockOffset:now; }
 
   /** Drains every on-pitch player's stamina at a flat rate — host only,
    *  called once per tick regardless of half or possession. Fresh legs from
@@ -4533,10 +4556,12 @@ export default class GameScene extends Phaser.Scene {
   _applySquadRequests(myInput,inputB,aiActive){
     if(myInput.formationChange) this.formation.A=myInput.formationChange;
     if(!aiActive&&inputB.formationChange) this.formation.B=inputB.formationChange;
-    // Either side opening/closing their team panel forces the same on the
-    // other — see _setTeamPanelOpen.
-    if(myInput.teamPanelRequest) this._setTeamPanelOpen(myInput.teamPanelRequest==='open');
-    if(!aiActive&&inputB.teamPanelRequest) this._setTeamPanelOpen(inputB.teamPanelRequest==='open');
+    // Either side opening their team panel opens both; the match resumes
+    // once both have closed theirs — see _teamPanelRequest.
+    if(myInput.teamPanelRequest) this._teamPanelRequest('A',myInput.teamPanelRequest==='open',!aiActive);
+    if(!aiActive&&inputB.teamPanelRequest) this._teamPanelRequest('B',inputB.teamPanelRequest==='open',true);
+    // The rival left with theirs open: the AI that takes over has none.
+    if(aiActive&&this.teamPanel.B) this._teamPanelRequest('B',false,false);
     if(this.matchClock.ended) return;
     if(myInput.subRequest) this._trySub('A',myInput.subRequest);
     if(!aiActive&&inputB.subRequest) this._trySub('B',inputB.subRequest);
@@ -5025,7 +5050,7 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,time); this._drawPaths(); this._subPanelTick(); }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); this._drawPaths(); this._subPanelTick(); }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -5172,7 +5197,7 @@ export default class GameScene extends Phaser.Scene {
       const sendStatics=staticKey!==this._lastStaticKey||now-(this._lastKeyframeAt??-1e9)>STATE_KEYFRAME_MS;
       if(sendStatics){ this._lastStaticKey=staticKey; this._lastKeyframeAt=now; }
       const rp=b=>({x:Math.round(b.position.x),y:Math.round(b.position.y)});
-      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,report:this.matchClock.ended?this._matchReport():null});
+      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
     }
   }
 
@@ -5267,6 +5292,7 @@ export default class GameScene extends Phaser.Scene {
       }
       return;
     }
+    if(Number.isFinite(data.hostNow)) this._hostClockOffset=data.hostNow-this.time.now;
     // Merged, not replaced: the host leaves out parts that haven't changed.
     this.remoteState={...(this.remoteState||{}),...data};
     if(data.matchStarted&&!this.matchStarted){
@@ -5282,13 +5308,14 @@ export default class GameScene extends Phaser.Scene {
       const now=performance.now();
       if(!(now-(this._lastSquadRequest||0)<1000)){ this._lastSquadRequest=now; this.net.sendSquad({request:true}); }
     }
-    // Mirrors the host's authoritative team-panel state: whichever side
-    // opened it (this one or the host's own), both screens show it —
-    // matches the local optimistic show/hide in _openSubPanel/_closeSubPanel.
-    if(!!data.teamPanelOpen!==!!this.teamPanelOpen){
-      this.teamPanelOpen=!!data.teamPanelOpen;
-      document.getElementById('sub-panel').style.display=this.teamPanelOpen?'flex':'none';
-      if(this.teamPanelOpen){ this.subSel=null; this._subPanelSig=null; this._setSubPanelSide('me'); }
+    // Mirrors the host's authoritative team-panel state: this side's panel
+    // shows while its own flag is set, and "waiting for your rival" while
+    // only theirs is (matches the optimistic show/hide in
+    // _openSubPanel/_closeSubPanel).
+    const tp=data.teamPanel||(data.teamPanelOpen!=null?{A:!!data.teamPanelOpen,B:!!data.teamPanelOpen}:null);
+    if(tp&&(tp.A!==this.teamPanel.A||tp.B!==this.teamPanel.B)){
+      this.teamPanel={A:!!tp.A,B:!!tp.B};
+      this._applyTeamPanel();
     }
   }
 
@@ -5344,7 +5371,7 @@ export default class GameScene extends Phaser.Scene {
     // sees who's actually on the pitch and who's carrying the ball.
     this._declutterLabels();
     this.confrontation=this.remoteState.confrontation;
-    this._renderResultBanner(this.remoteState.confrontResult,time);
+    this._renderResultBanner(this.remoteState.confrontResult,this._hostTime(time));
     this._paintHUD(this.remoteState.sp.b,(this.remoteState.maxSp?.b)||100,this.remoteState.stamina?.b,(this.remoteState.maxStamina?.b)||150);
     this._updatePossRing();
   }
