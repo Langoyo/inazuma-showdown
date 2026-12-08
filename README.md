@@ -55,7 +55,9 @@ One-time setup:
    - **Firestore Database:** create it (production mode; the rules come
      from this repo).
    - **Project settings → Your apps:** add a *Web app* and copy its config.
-2. Copy `.env.example` to `.env.local` and fill in the four values.
+2. Copy `.env.example` to `.env.local` and fill in the four values: just
+   the text between the quotes in Firebase's snippet, with no quotes,
+   commas or `https://` (e.g. `VITE_FIREBASE_AUTH_DOMAIN=inazuma-showdown.firebaseapp.com`).
 3. Put your project id in `.firebaserc` (replacing
    `your-firebase-project-id`).
 4. `npx firebase login` (once per computer).
@@ -73,9 +75,12 @@ or Google sign-in won't work there.
 
 Netlify PR previews keep working: add the same four `VITE_FIREBASE_*`
 values under the Netlify site's *Environment variables* (without them a
-preview simply runs without accounts). Email sign-in works on previews;
-Google sign-in doesn't, because Firebase only allows it on listed domains
-and each preview has its own address.
+preview simply runs without accounts), then redeploy, since the values are
+built into the site. Email sign-in works on every preview. Google sign-in
+only works on addresses listed under Authentication → Settings →
+Authorized domains, and Firebase takes no wildcards: to try Google on a
+preview, add that preview's exact address (e.g.
+`deploy-preview-32--inazuma-showdown.netlify.app`).
 
 The Firebase config values aren't secret — they end up in the public site
 bundle, as on any Firebase site. What protects the data is

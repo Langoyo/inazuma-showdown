@@ -109,6 +109,31 @@ test.describe('accounts', () => {
     expect(r.few).toMatch(/^[A-Z][a-z]+ [A-Z][a-z]+$/); // too few words: the built-in lists
   });
 
+  test('Firebase settings pasted with the snippet around them are cleaned up', async ({ page }) => {
+    await page.goto('/');
+    const r = await page.evaluate(async () => {
+      const { cleanConfigValue: c } = await import('/src/account/firebase.js');
+      // Exactly what broke Google sign-in ("Illegal url for new iframe").
+      const pasted = 'https://inazuma-showdown.firebaseapp.com",   databaseURL: "https://inazuma-showdown-default-rtdb.europe-west1.firebasedatabase.app';
+      return {
+        pasted: c(pasted, { host: true }),
+        quoted: c('"inazuma-showdown.firebaseapp.com",', { host: true }),
+        slash: c(' https://inazuma-showdown.firebaseapp.com/ ', { host: true }),
+        key: c('"AIzaSyExample_key-123",'),
+        appId: c("'1:123:web:abc'"),
+        good: [c('inazuma-showdown.firebaseapp.com', { host: true }), c('inazuma-showdown'), c('AIzaSyExample_key-123')],
+        empty: [c(undefined), c('')],
+      };
+    });
+    expect(r.pasted).toBe('inazuma-showdown.firebaseapp.com');
+    expect(r.quoted).toBe('inazuma-showdown.firebaseapp.com');
+    expect(r.slash).toBe('inazuma-showdown.firebaseapp.com');
+    expect(r.key).toBe('AIzaSyExample_key-123');
+    expect(r.appId).toBe('1:123:web:abc');
+    expect(r.good).toEqual(['inazuma-showdown.firebaseapp.com', 'inazuma-showdown', 'AIzaSyExample_key-123']);
+    expect(r.empty).toEqual(['', '']);
+  });
+
   test('a Ko-fi link sits in the footer of the home and mode screens', async ({ page }) => {
     await waitForRosterAtModeSelect(page);
     const links = page.locator('.kofi-footer a');

@@ -15,14 +15,48 @@
 //                                                so handles are unique
 //   users/{uid} → { username, tag, profile, updatedAt }
 
-const config = {
+/** A setting as Firebase wants it, even if it was pasted with the rest of
+ *  the console's snippet around it (`"x.firebaseapp.com",  databaseURL: …`):
+ *  trimmed, unquoted, cut at the first quote, comma or space. The auth
+ *  domain is a bare host, so a leading https:// and trailing / go too —
+ *  left in, Google sign-in fails with "Illegal url for new iframe". */
+export function cleanConfigValue(value, { host = false } = {}) {
+  let v = String(value ?? '').trim().replace(/^["'`]+/, '');
+  v = v.split(/["'`,\s]/)[0];
+  if (host) v = v.replace(/^https?:\/\//i, '').replace(/\/+$/, '');
+  return v;
+}
+
+const RAW = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
   appId: import.meta.env.VITE_FIREBASE_APP_ID,
 };
+const ENV_NAME = {
+  apiKey: 'VITE_FIREBASE_API_KEY',
+  authDomain: 'VITE_FIREBASE_AUTH_DOMAIN',
+  projectId: 'VITE_FIREBASE_PROJECT_ID',
+  appId: 'VITE_FIREBASE_APP_ID',
+};
 
-export const accountsConfigured = Boolean(config.apiKey && config.projectId);
+const config = Object.fromEntries(Object.entries(RAW).map(([k, v]) => {
+  const clean = cleanConfigValue(v, { host: k === 'authDomain' });
+  if (v && clean !== v) console.warn(`[account] ${ENV_NAME[k]} had extra text around it; using "${clean}". Set it to just that value.`);
+  return [k, clean];
+}));
+
+/** Settings that look like a real Firebase web app; anything else counts as
+ *  "accounts not set up" rather than a sign-in button that can't work. */
+const plausible = (c) =>
+  /^AIza[\w-]{20,}$/.test(c.apiKey) &&
+  /^[a-z0-9-]+$/.test(c.projectId) &&
+  (!c.authDomain || /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(c.authDomain));
+
+export const accountsConfigured = Boolean(config.apiKey && config.projectId) && plausible(config);
+if (config.apiKey && config.projectId && !accountsConfigured) {
+  console.warn('[account] the VITE_FIREBASE_* settings look wrong, so accounts are off. See .env.example.');
+}
 
 export const USERNAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 

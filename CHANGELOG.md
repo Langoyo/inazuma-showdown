@@ -37,6 +37,12 @@ and how to run it, see [`README.md`](./README.md).
   connected", with "You are …" underneath.
 - **Ko-fi:** a "☕ Support the game on Ko-fi" link at the bottom of the
   home and mode screens.
+- **Fix: Google sign-in "Illegal url for new iframe".** The auth domain
+  setting had been pasted with the rest of Firebase's snippet around it
+  (`https://….firebaseapp.com",  databaseURL: "…`). Settings are now cleaned
+  (quotes, commas, `https://`, trailing `/` dropped) with a console warning
+  naming the variable. Settings that still look wrong turn accounts off
+  rather than showing a sign-in that can't work.
 - Tests: `accounts.spec.js` (an in-memory stand-in for Firebase: first
   sign-in upload, a taken name, the account profile on sign-in, saving,
   sign-out, guest names, the footer); `mode-select.spec.js` (names, the
