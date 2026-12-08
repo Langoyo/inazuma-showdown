@@ -8,3 +8,4 @@ playwright-report/
 .firebase/
 firebase-debug.log
 firestore-debug.log
+ui-debug.log

@@ -71,11 +71,35 @@ The site is then at `https://<project-id>.web.app`. If you add your own
 domain, also add it under Authentication → Settings → Authorized domains,
 or Google sign-in won't work there.
 
-Netlify PR previews keep working: add the same four `VITE_FIREBASE_*`
-values under the Netlify site's *Environment variables* (without them a
-preview simply runs without accounts). Email sign-in works on previews;
-Google sign-in doesn't, because Firebase only allows it on listed domains
-and each preview has its own address.
+### Hosting on Netlify instead
+
+Firebase Hosting is optional: the site can keep running on Netlify, with
+Firebase used only for sign-in and the database.
+1. In Netlify: **Site configuration → Environment variables**, add the four
+   `VITE_FIREBASE_*` values (same as `.env.local`), for all deploy
+   contexts. Then trigger a new deploy: Vite bakes them in at build time.
+   Without them a deploy simply runs without accounts.
+2. In Firebase: **Authentication → Settings → Authorized domains**, add the
+   Netlify address (e.g. `inazuma-showdown.netlify.app`) and any custom
+   domain, or Google sign-in won't work there.
+3. Publish the rules once, and again whenever `firestore.rules` changes:
+   `npm run deploy:rules`, or paste the file into **Firestore → Rules** in
+   the console and press *Publish*.
+
+PR previews get their own address each time
+(`deploy-preview-N--inazuma-showdown.netlify.app`). Email sign-in works on
+them. Firebase doesn't accept wildcards in Authorized domains, so Google
+sign-in only works on a preview after you add that exact address.
+
+### Testing the rules
+
+```bash
+npm run test:rules
+```
+
+This starts the local Firestore emulator (it needs Java), checks
+`firestore.rules` against the reads and writes the app makes, and stops
+the emulator again. It never touches the real project.
 
 The Firebase config values aren't secret — they end up in the public site
 bundle, as on any Firebase site. What protects the data is
