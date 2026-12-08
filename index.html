@@ -360,14 +360,21 @@
     @media (max-width: 899px) {
       #squad-players-drawer-close { display: block; }
     }
-    /* Inside the narrow drawer: one player per row, so names fit, and one
-       filter per row, so nothing is squeezed or spills sideways. How many
+    /* Inside the narrow drawer: two players per row with room for their
+       names, and compact filters, so nothing is squeezed or spills sideways. How many
        players a page holds is worked out from the space left (see
        _pickPageSize), so the page buttons are always in view. */
     @media (max-width: 899px) {
       #squad-players-view.drawer-open { overflow-x: hidden; padding: 8px 10px; }
-      #squad-players-view.drawer-open #squad-pick-list { grid-template-columns: 1fr; max-width: none; gap: 6px; }
-      #squad-players-view.drawer-open .pick-card { padding: 4px 6px; }
+      #squad-players-view.drawer-open #squad-pick-list { grid-template-columns: 1fr 1fr; max-width: none; gap: 6px; }
+      /* Two narrow columns: the name gets a line of its own under the
+         portrait, position and rating, and may wrap, so it's never cut. */
+      #squad-players-view.drawer-open .pick-card { padding: 4px 5px; min-width: 0; }
+      #squad-players-view.drawer-open .pick-card > div:first-child { flex-wrap: wrap; row-gap: 2px; }
+      #squad-players-view.drawer-open .pick-card .pick-name {
+        order: 3; flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 1.25;
+      }
+      #squad-players-view.drawer-open .pick-card > div + div { overflow-wrap: anywhere; }
       /* Search on its own row, then two filters per row, all short. */
       #squad-players-view.drawer-open #squad-search-row { max-width: none; gap: 6px; }
       #squad-players-view.drawer-open #squad-search-row .filter-field,

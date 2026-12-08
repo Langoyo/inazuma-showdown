@@ -10,8 +10,9 @@ and how to run it, see [`README.md`](./README.md).
   holds as many players as fit (`_pickPageSize`), so the buttons are always
   in view, with more pages to flip through instead. It re-fits when the
   drawer opens, the filters fold, or the window is resized or rotated.
-- **Nothing spills sideways.** In the phone drawer, players are listed one
-  per row, so names aren't cut off. The filters are compact: search on its
+- **Nothing spills sideways.** In the phone drawer, players are listed two
+  per row; the name gets a line of its own under the portrait, position and
+  rating, so it's never cut off. The filters are compact: search on its
   own row, then two per row. On a short screen (a phone on its side) the
   filters start folded.
 - **Tapping outside the drawer closes it**, including the pitch beside it.
