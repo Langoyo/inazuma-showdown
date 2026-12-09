@@ -10,77 +10,147 @@
 export const ART_SCALE = 2;
 
 // ---- footballer ------------------------------------------------------------
-// 12×16, facing right (flipped for left). The layers come from the same
-// maps so they always line up:
-//   base    — outline, skin, eyes, boots (drawn as is)
-//   shirt   — the jersey's body (k/K above the shorts)
-//   sleeves — the upper arms (s in the two rows below the head)
-//   shorts  — w
-//   socks   — k/K on the legs
-//   hair    — white, tinted with each player's own hair colour
-// Every kit layer is white with shading, tinted per team kit (see
+// 12×17, facing right (flipped for left), drawn after the DS games' players:
+// a big head (half the height), a short body, dark outlines and two-tone
+// shading. Layers, all cut from the same maps so they line up:
+//   base    — outline, skin (s/S), eyes (e), mouth (m), boots (b/B)
+//   shirt   — the jersey (k/K above the shorts)
+//   sleeves — v/V
+//   shorts  — w/W
+//   socks   — k/K below the shorts
+//   hair    — one of HAIR_STYLES, with its own outline (so each style has
+//             its own silhouette), white/grey tinted with the player's hair colour
+// The kit layers are white with shading, tinted per team kit (see
 // src/data/kits.json and GameScene._paintPlayer).
-// k/K and h/H are the light and shaded halves of the tinted parts.
-export const PLAYER_W = 12, PLAYER_H = 16;
+export const PLAYER_W = 12, PLAYER_H = 17;
 export const PLAYER_FRAMES = ['idle', 'run1', 'run2', 'run3'];
 // The run cycle plays run1 → run2 → run3 → run2.
 export const RUN_CYCLE = ['run1', 'run2', 'run3', 'run2'];
 
-const HEAD = [
-  '....oooo....',
-  '...ohhhhoo..',
-  '..ohhhhhhho.',
-  '..ohhhhssso.',
-  '..ohhhsseso.',
-  '...osssssso.',
-  '....ossso...',
-];
+// Rows 0–8 are the head; the jersey runs from row 9 to the shorts.
+const HEAD_ROWS = 9, JERSEY_END = 13;
 const PLAYER_MAPS = {
-  idle: [...HEAD,
-    '..okkkkkkko.',
-    '.oskkkkkkkso',
-    '.oskkkkkkkso',
-    '..oKKKKKKKo.',
-    '..owwwwwwwo.',
-    '...owwoowwo.',
-    '...oko..oko.',
-    '...obbo.obbo',
+  idle: [
+    '............',
+    '............',
+    '...oooooo...',
+    '..osssssso..',
+    '.osssssssso.',
+    '.osssesseso.',
+    '.oSssesseso.',
+    '..oSsssssmo.',
+    '...ooSssoo..',
+    '..okkkkkko..',
+    '.ovkkkkkkvo.',
+    '.osKkkkkkso.',
+    '..oKKKKKKo..',
+    '..owwwwwwo..',
+    '..owWooWwo..',
+    '...oko.oko..',
+    '..oBbo.oBbo.',
   ],
-  run1: [...HEAD,
-    '..okkkkkkkso',
-    '.oskkkkkkkso',
-    'ooskkkkkkko.',
-    '..oKKKKKKKo.',
-    '..owwwwwwwo.',
-    '..owwo.owwo.',
-    '.oko....okoo',
-    '.obbo....obb',
+  run1: [
+    '............',
+    '............',
+    '...oooooo...',
+    '..osssssso..',
+    '.osssssssso.',
+    '.osssesseso.',
+    '.oSssesseso.',
+    '..oSsssssmo.',
+    '...ooSssoo..',
+    '..okkkkkkvo.',
+    '.ovkkkkkkso.',
+    'osKkkkkkko..',
+    '..oKKKKKKo..',
+    '..owwwwwwo..',
+    '.owWo.owwo..',
+    '.oko...okoo.',
+    '.oBbo...obb.',
   ],
-  run2: [...HEAD,
-    '..okkkkkkko.',
-    '..okskkkkko.',
-    '..okskkkkko.',
-    '..oKKKKKKKo.',
-    '..owwwwwwwo.',
-    '...owwwwwo..',
-    '....okokko..',
-    '....obbobbo.',
+  run2: [
+    '............',
+    '............',
+    '...oooooo...',
+    '..osssssso..',
+    '.osssssssso.',
+    '.osssesseso.',
+    '.oSssesseso.',
+    '..oSsssssmo.',
+    '...ooSssoo..',
+    '..okkkkkko..',
+    '..ovkkkkko..',
+    '..osKkkkko..',
+    '..oKKKKKKo..',
+    '..owwwwwwo..',
+    '...owwwwo...',
+    '....okoko...',
+    '....obobbo..',
   ],
-  run3: [...HEAD,
-    '.sokkkkkkko.',
-    '.oskkkkkkkso',
-    '..okkkkkkkso',
-    '..oKKKKKKKo.',
-    '..owwwwwwwo.',
-    '..owwo.owwo.',
+  run3: [
+    '............',
+    '............',
+    '...oooooo...',
+    '..osssssso..',
+    '.osssssssso.',
+    '.osssesseso.',
+    '.oSssesseso.',
+    '..oSsssssmo.',
+    '...ooSssoo..',
+    '.sokkkkkko..',
+    '.ovkkkkkkvo.',
+    '..okkkkkkso.',
+    '..oKKKKKKo..',
+    '..owwwwwwo..',
+    '..owwo.owWo.',
     '.oko....oko.',
-    'obbo....obbo',
+    'oBbo....oBbo',
   ],
 };
+// Spiky, long and short. Which one a player gets comes from their id
+// (GameScene._applyHair), so a team isn't eleven copies of one haircut.
+const HAIR_STYLES = [
+  [
+    '...o.o.o....',
+    '..ohohohoo..',
+    '.ohhLhhhhhoo',
+    'ohhLhhhhhhho',
+    'ohhhhhhhhhho',
+    'oHhhhh.hh.o.',
+    'oHHh........',
+    '.oHo........',
+    '..o.........',
+  ],
+  [
+    '............',
+    '...oooooo...',
+    '..ohhhhhhoo.',
+    '.ohhLLhhhhho',
+    '.ohLhhhhhhho',
+    'ohhhhhh.hho.',
+    'oHhhh.......',
+    'oHHho.......',
+    'oHHo........',
+    'ooo.........',
+  ],
+  [
+    '............',
+    '............',
+    '...oooooo...',
+    '..ohhhLhhoo.',
+    '.ohhLhhhhho.',
+    '.oHhhhh.hho.',
+    '.oHh........',
+    '..o.........',
+    '............',
+  ],
+];
+export const HAIR_STYLE_COUNT = HAIR_STYLES.length;
 const BASE_PAL = {
-  o: '#1a1a2e', s: '#f2c19b', e: '#1e1e28', w: '#2b2d42', b: '#2a2a2a', g: '#c6ff4a',
+  o: '#1a1a2e', s: '#f6c9a0', S: '#d99a72', e: '#1e1e28', m: '#b0604a', b: '#2a2a2a', B: '#555555', g: '#c6ff4a',
 };
-const TINT_PAL = { k: '#ffffff', K: '#b4b4b4', h: '#ffffff', H: '#a8a8a8' };
+// Tinted layers: light, shaded, and (hair only) a highlight brighter than the base.
+const TINT_PAL = { k: '#ffffff', K: '#b4b4b4', h: '#d8d8d8', H: '#8f8f8f', L: '#ffffff' };
 
 export const TEX = {
   plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair',
@@ -88,6 +158,8 @@ export const TEX = {
   ball: 'px-ball', shadow: 'px-shadow', ring: 'px-ring', ellipse: 'px-ellipse', arrow: 'px-arrow',
   drop: 'px-drop', pitch: 'px-pitch',
 };
+/** The texture key of hair style `i` (0 is TEX.plHair itself). */
+export const hairTexture = (i) => (i ? `${TEX.plHair}-${i}` : TEX.plHair);
 
 /** A canvas texture holding `frames` (name → string rows) side by side, each
  *  drawn through `pick(char, row)` → a CSS colour or null for transparent. */
@@ -107,23 +179,25 @@ function sheet(scene, key, frames, pick) {
   tex.refresh();
 }
 
-// Rows of the body below the head: the first two hold the sleeves (the arm
-// pixels there), the jersey runs down to the shorts, the socks are below.
-const SLEEVE_ROWS = 2, JERSEY_ROWS = 4;
-const isSleeve = (c, y) => c === 's' && y >= HEAD.length && y < HEAD.length + SLEEVE_ROWS;
-const isJersey = (c, y) => (c === 'k' || c === 'K') && y < HEAD.length + JERSEY_ROWS;
-const isSock = (c, y) => (c === 'k' || c === 'K') && y >= HEAD.length + JERSEY_ROWS;
+const isJersey = (c, y) => (c === 'k' || c === 'K') && y < JERSEY_END;
+const isSock = (c, y) => (c === 'k' || c === 'K') && y >= JERSEY_END;
+const shadeOf = (c) => (c === c.toUpperCase() ? TINT_PAL.K : TINT_PAL.k);
 
 function makePlayers(scene) {
-  const base = (c, y) => (isSleeve(c, y) || c === 'w' || c === 'k' || c === 'K' ? null : BASE_PAL[c] || null);
+  const base = (c) => BASE_PAL[c] && c !== 'g' ? BASE_PAL[c] : null;
   sheet(scene, TEX.plBase, PLAYER_MAPS, base);
-  // Keepers: the same body with gloves on (the hands below the sleeves).
-  sheet(scene, TEX.plKeeper, PLAYER_MAPS, (c, y) => (c === 's' && y >= HEAD.length + SLEEVE_ROWS ? BASE_PAL.g : base(c, y)));
-  sheet(scene, TEX.plShirt, PLAYER_MAPS, (c, y) => (isJersey(c, y) ? TINT_PAL[c] : null));
-  sheet(scene, TEX.plSleeves, PLAYER_MAPS, (c, y) => (isSleeve(c, y) ? TINT_PAL.k : null));
-  sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' ? TINT_PAL.k : null));
-  sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? TINT_PAL.k : null));
-  sheet(scene, TEX.plHair, PLAYER_MAPS, (c) => (c === 'h' || c === 'H' ? TINT_PAL[c] : null));
+  // Keepers: the same body with gloves on (the hands, below the head).
+  sheet(scene, TEX.plKeeper, PLAYER_MAPS, (c, y) => (c === 's' && y >= HEAD_ROWS ? BASE_PAL.g : base(c)));
+  sheet(scene, TEX.plShirt, PLAYER_MAPS, (c, y) => (isJersey(c, y) ? shadeOf(c) : null));
+  sheet(scene, TEX.plSleeves, PLAYER_MAPS, (c) => (c === 'v' || c === 'V' ? shadeOf(c) : null));
+  sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' || c === 'W' ? shadeOf(c) : null));
+  sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? shadeOf(c) : null));
+  // Hair doesn't move with the run cycle: the same picture in every frame.
+  HAIR_STYLES.forEach((rows, i) => {
+    const full = [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+    const frames = Object.fromEntries(PLAYER_FRAMES.map((f) => [f, full]));
+    sheet(scene, hairTexture(i), frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
+  });
 }
 
 // ---- ball --------------------------------------------------------------------

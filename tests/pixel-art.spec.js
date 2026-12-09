@@ -21,7 +21,7 @@ test.describe('pixel art', () => {
     await match(page);
     const r = await page.evaluate(() => {
       const s = window.__scene, t = s.textures;
-      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-shirt', 'px-pl-sleeves', 'px-pl-shorts', 'px-pl-socks', 'px-pl-hair', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
+      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-shirt', 'px-pl-sleeves', 'px-pl-shorts', 'px-pl-socks', 'px-pl-hair', 'px-pl-hair-1', 'px-pl-hair-2', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
       return {
         pixelArt: s.game.config.pixelArt === true && s.game.config.antialias === false,
         missing: keys.filter((k) => !t.exists(k)),
@@ -182,5 +182,21 @@ test.describe('pixel art', () => {
     await frames(page, 20, `s.matter.body.setPosition(s.ball,{x:s.ball.position.x+3,y:s.ball.position.y}); s._drawBall(s.ball.position.x,s.ball.position.y,0); window.__ballFrames.add(s.ballGfx.frame.name);`);
     const n = await page.evaluate(() => window.__ballFrames.size);
     expect(n).toBeGreaterThanOrEqual(3);
+  });
+  test('players get one of three haircuts, steady per player, in their own hair colour', async ({ page }) => {
+    await match(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const all = [...s.teamA, ...s.teamB];
+      const styles = new Set(all.map((e) => e.gfx.px.hair.texture.key));
+      // The same player always gets the same one.
+      const e = all[3], before = e.gfx.px.hair.texture.key;
+      s._applyHair(e);
+      return { styles: [...styles].sort(), same: e.gfx.px.hair.texture.key === before, h: s.textures.get('px-pl-base').get('idle').height };
+    });
+    expect(r.styles.length).toBeGreaterThan(1);
+    expect(r.styles.every((k) => /^px-pl-hair(-[12])?$/.test(k))).toBe(true);
+    expect(r.same).toBe(true);
+    expect(r.h).toBe(17);
   });
 });

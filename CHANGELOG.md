@@ -4,6 +4,22 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Players drawn more like the DS games
+- **The new footballer sprite** (`src/gfx/pixelArt.js`, 12×17 at the same
+  scale, so about the same size on the pitch) follows the original games'
+  players:
+  - a big head, about half the height;
+  - a 3/4 face with two dark eyes, a mouth and cheek shading;
+  - a short body with sleeves and hands;
+  - dark outlines and two-tone shading on the skin, kit and boots.
+- **Three haircuts** (spiky, long, short), each with its own outline and a
+  highlight, tinted with the player's own hair colour as before. Which one
+  a player gets comes from their id, so it's the same every match and a
+  team isn't eleven copies of one cut.
+- The kit layers (shirt, sleeves, shorts, socks) keep working the same way
+  on the new body. Keepers still get gloves.
+- Tests: `pixel-art.spec.js` (the haircuts, steady per player).
+
 ## Real team kits, team emblems, a Teams picker, and a coloured PT/stamina indicator
 - **Team kits from the games.** Players now wear their team's actual kit:
   shirt, sleeves, shorts and socks each in their own colour, and keepers in

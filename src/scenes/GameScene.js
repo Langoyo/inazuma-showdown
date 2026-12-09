@@ -13,7 +13,7 @@ import { makeSeededKnockout, makeLeague, recordKnockoutResult, recordLeagueResul
 import TEAM_RENAMES from '../data/team-renames.json';
 import { STORY_RUNS, STORY_MIN_PLAYERS, getStoryRun, startStory, recordStoryResult, saveStory, loadStory, clearStory } from '../data/story.js';
 import { playKick, playPass, playGoal, playWhistle, playGkSave, isSfxEnabled, setSfxEnabled } from '../audio/sfx.js';
-import { ensurePixelTextures, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade } from '../gfx/pixelArt.js';
+import { ensurePixelTextures, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade, hairTexture, HAIR_STYLE_COUNT } from '../gfx/pixelArt.js';
 import { hairColorFor, DEFAULT_HAIR } from '../gfx/hairColor.js';
 import { teamKits, teamEmblem, plainKit, plainKeeperKit, allEmblems, emblemByKey } from '../data/kits.js';
 // ─── Constants ────────────────────────────────────────────────────────────
@@ -3254,6 +3254,9 @@ export default class GameScene extends Phaser.Scene {
    *  (see gfx/hairColor.js); still the same player by then, or it's skipped. */
   _applyHair(e){
     const id=e.id, p=getPlayerById(id); if(!e.gfx?.px) return;
+    // A haircut per player, steady from match to match (from their id).
+    let h=0; for(const ch of String(id)) h=(h*31+ch.charCodeAt(0))>>>0;
+    e.gfx.px.hair.setTexture(hairTexture(h%HAIR_STYLE_COUNT),e.gfx.px.frame);
     hairColorFor(p).then(col=>{ if(e.id===id&&e.gfx?.px){ e.gfx.px.hair.setTint(col); e.gfx.px.hairTint=col; } });
   }
   /** 0 = fine, 1 = tired (below the stamina share where a player starts to
