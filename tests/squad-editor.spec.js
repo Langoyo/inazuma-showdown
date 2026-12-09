@@ -146,7 +146,7 @@ test.describe('team color selector', () => {
     expect(await page.evaluate(() => window.__scene.myTeamColor)).toBeNull();
     const shown = await page.evaluate(() => ({
       swatch: document.getElementById('my-team-color').value,
-      derived: window.__scene._css3(window.__scene._squadColor(window.__scene.squadSlots.filter(Boolean), 0x3399ff)),
+      derived: (() => { const s = window.__scene, c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff); return s._css3(s._wearKit(c, 'home').field.shirt); })(),
     }));
     expect(shown.swatch).toBe(shown.derived);
 
@@ -154,7 +154,7 @@ test.describe('team color selector', () => {
     await page.click('#pitch-randomize-btn');
     const after = await page.evaluate(() => ({
       swatch: document.getElementById('my-team-color').value,
-      derived: window.__scene._css3(window.__scene._squadColor(window.__scene.squadSlots.filter(Boolean), 0x3399ff)),
+      derived: (() => { const s = window.__scene, c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff); return s._css3(s._wearKit(c, 'home').field.shirt); })(),
     }));
     expect(after.swatch).toBe(after.derived);
   });

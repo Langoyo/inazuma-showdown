@@ -369,4 +369,6 @@ export default {
   "waiting for your rival": "esperando a tu rival",
   "Throw-in: tap a teammate to pass": "Saque de banda: toca a un compañero para pasar",
   "Kick-off: tap a teammate to pass": "Saque de centro: toca a un compañero para pasar",
+  "Hide the choices to see the pitch": "Ocultar las opciones para ver el campo",
+  "Show the choices": "Mostrar las opciones",
 };

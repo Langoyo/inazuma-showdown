@@ -687,6 +687,12 @@ export default class GameScene extends Phaser.Scene {
     this.input.on('wheel',(p,_over,dx,dy)=>this._wheelScroll(p,dx,dy));
 
     document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';});
+    document.getElementById('conf-collapse').addEventListener('pointerdown',(e)=>{
+      e.stopPropagation();
+      const panel=document.getElementById('confrontation-ui'), folded=panel.classList.toggle('collapsed');
+      e.currentTarget.textContent=folded?'▴':'▾';
+      e.currentTarget.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
+    });
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
     // their shared container instead of a single fixed button.
@@ -4020,6 +4026,10 @@ export default class GameScene extends Phaser.Scene {
   // ════════════════════════════════════════════════════════════════════
   _pointerDown(pointer){
     if(!this.matchStarted||this.matchClock.ended) return;
+    // A press on a button over the pitch (a technique in a duel, the HUD)
+    // is that button's, not a tap on the pitch: it must not also pass.
+    const tgt=pointer?.event?.target;
+    if(tgt&&this.game?.canvas&&tgt!==this.game.canvas) return;
     const w=this._toWorld(pointer.x,pointer.y);
     // A tap in the goal area shoots: play freezes in the strike stage (see
     // _startShot), where further goal taps move the aim before the shot is
@@ -5995,6 +6005,10 @@ export default class GameScene extends Phaser.Scene {
     reveal.style.display='none';
     const amA=confrontation.attackerRole===this.role, amD=confrontation.defenderRole===this.role;
     if(!amA&&!amD){panel.style.display='none';return;}
+    // Each new duel opens with its choices showing; the ▾ button folds them
+    // away to see the pitch (and draw runs / line up a pass), ▴ brings them back.
+    const confKey=`${confrontation.type}|${confrontation.attackerId}|${confrontation.defenderId}|${confrontation.deadline}`;
+    if(panel.dataset.key!==confKey){ panel.dataset.key=confKey; panel.classList.remove('collapsed'); document.getElementById('conf-collapse').textContent='▾'; }
     panel.style.display='flex';
     const reachTxt=confrontation.type==='shot'&&confrontation.keeperReach!=null?` · ${tr('keeper reach {n}%',{n:Math.round(confrontation.keeperReach*100)})}`:'';
     // Later stages of a shot the shooter already picked for (see _startShot),

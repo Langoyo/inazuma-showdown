@@ -110,3 +110,29 @@ test.describe('a pass lined up during a duel', () => {
     expect(r.run).toBe(true);
   });
 });
+
+test.describe('the duel panel', () => {
+  test('pressing a technique button only picks it, never lines up a pass; ▾ folds the choices away to plan on the pitch', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    await page.evaluate(() => {
+      const s = window.__scene;
+      s.possRole = 'A';
+      s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[5].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
+    });
+    await expect(page.locator('#conf-normal')).toBeVisible();
+    // Fold first, then unfold: the buttons hide and come back, and no pass.
+    await page.click('#conf-collapse');
+    await expect(page.locator('#conf-normal')).toBeHidden();
+    await page.click('#conf-collapse');
+    await expect(page.locator('#conf-normal')).toBeVisible();
+    await page.click('#conf-normal');
+    const r = await page.evaluate(() => ({ queued: window.__scene.queuedPass }));
+    expect(r.queued).toBeNull();
+    // A tap on the pitch itself still lines one up.
+    const box = await page.locator('#game-container canvas').boundingBox();
+    await page.evaluate(() => { const s = window.__scene; s.confrontation.deadline = s.time.now + 60000; s.confrontation.attackerChoice = null; });
+    await page.mouse.click(box.x + 60, box.y + 200);
+    expect(await page.evaluate(() => !!window.__scene.queuedPass || window.__scene.confrontation === null)).toBe(true);
+  });
+});

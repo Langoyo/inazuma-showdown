@@ -76,7 +76,7 @@
     #room-ui, #mode-badge, #scoreboard, #sp-bar-wrap, #confrontation-result,
     #confrontation-ui, #confrontation-title, #confrontation-player-info,
     #confrontation-timer-wrap { pointer-events: none; }
-    .conf-btn { pointer-events: auto; }
+    .conf-btn, #conf-collapse { pointer-events: auto; }
 
     #room-ui, #mode-badge {
       position: fixed; top: 8px; z-index: 10; font-size: 13px;
@@ -180,6 +180,9 @@
       position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 20;
       display: none; flex-direction: column; align-items: center; gap: 8px; max-width: 96vw;
     }
+    #conf-collapse { align-self: flex-end; font-size: 11px; padding: 0 8px; }
+    #confrontation-ui.collapsed #confrontation-player-info,
+    #confrontation-ui.collapsed #confrontation-buttons { display: none; }
     #confrontation-title { font-family: 'Silkscreen',monospace; background: var(--panel); border: 3px solid #000; padding: 6px 14px; font-size: 13px; }
     #confrontation-player-info { background: var(--panel); border: 3px solid #000; padding: 5px 12px; font-size: 14px; }
     #confrontation-timer-wrap { width: 220px; height: 10px; background: var(--panel-2); border: 2px solid #000; overflow: hidden; }
@@ -854,6 +857,7 @@
 
   <!-- Confrontation choice panel -->
   <div id="confrontation-ui">
+    <button id="conf-collapse" class="nes-btn is-compact" type="button" title="Hide the choices to see the pitch">▾</button>
     <div id="confrontation-title">Duel!</div>
     <div id="confrontation-player-info"></div>
     <div id="confrontation-timer-wrap"><div id="confrontation-timer-fill"></div></div>
