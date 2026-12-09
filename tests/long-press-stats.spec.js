@@ -66,6 +66,26 @@ test.describe('press and hold to view stats (squad editor)', () => {
     expect(await page.evaluate(() => window.__scene.squadSlots.filter(Boolean).length)).toBe(0);
   });
 
+  test('the stats panel is headed by the nickname shown on the card, plus the full name', async ({ page }) => {
+    // Regression: the panel used to show only `name`, so holding a card
+    // labelled with a nickname that isn't part of it ("Tortoise" for Terry
+    // Pinn) opened a panel that never mentioned the label you'd pressed.
+    await waitForRosterLoaded(page);
+    await page.click('button[data-view="players"]');
+    const p = await page.evaluate(() => {
+      const r = window.__scene.rosterAll.find((x) => x.nickname && x.name && !x.name.includes(x.nickname));
+      return { nickname: r.nickname, name: r.name };
+    });
+    await page.fill('#squad-search', p.nickname);
+    const card = page.locator('#squad-pick-list .pick-card', { has: page.locator('.pick-name', { hasText: p.nickname }) }).first();
+    await expect(card).toBeVisible();
+
+    await longPress(page, card);
+    expect(await statsShown(page)).toBe(true);
+    await expect(page.locator('#player-stat-panel')).toContainText(p.nickname);
+    await expect(page.locator('#player-stat-panel')).toContainText(p.name);
+  });
+
   test('a bench spot armed, then long-pressed, is unaffected by the hold', async ({ page }) => {
     // Combines the two: arm a bench spot (a real, common flow — see the
     // bench-slots tests elsewhere), then hold it — should show stats for

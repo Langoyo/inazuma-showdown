@@ -2292,11 +2292,16 @@ export default class GameScene extends Phaser.Scene {
     const ptLine=live?`${Math.round(live.sp)}/${Math.round(live.maxSP)}`:tr('{n} max',{n:p.maxSP||100});
     const staLine=live?`${Math.round(live.stamina)}/${Math.round(live.maxStamina)}`:tr('{n} max',{n:p.maxStamina||150});
     const avHead=this._avatarFill(p,col);
+    // Headed by the same label as the pin/card you held (nickname first),
+    // with the full name alongside when it says something different —
+    // otherwise holding "Tortoise" opened a panel titled "Terry Pinn".
+    const label=p.nickname||p.name;
+    const fullName=p.nickname&&p.name&&p.nickname!==p.name?` <span class="stat-full-name" style="opacity:.75;font-weight:normal;font-size:12px">(${p.name})</span>`:'';
     el.innerHTML=`
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
         <span class="pin-avatar" style="${avHead.style}width:56px;height:56px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:bold;color:rgba(0,0,0,.8);flex-shrink:0">${avHead.inner}</span>
         <div>
-          <div style="font-weight:bold;font-size:15px">${p.name} <span style="opacity:.75;font-weight:normal;font-size:12px">· ⭐ ${this._playerRating(p)}</span></div>
+          <div style="font-weight:bold;font-size:15px">${label}${fullName} <span style="opacity:.75;font-weight:normal;font-size:12px">· ⭐ ${this._playerRating(p)}</span></div>
           <div style="font-size:12px;opacity:.75;display:flex;align-items:center;gap:6px;flex-wrap:wrap">${this._posBadge(p.position)}${this._elBadge(p.element)}<span>${this._teamLine(p)}</span></div>
         </div>
         <button onclick="document.getElementById('player-stat-panel').style.display='none'" style="margin-left:auto;background:none;border:none;color:white;font-size:20px;cursor:pointer">×</button>
