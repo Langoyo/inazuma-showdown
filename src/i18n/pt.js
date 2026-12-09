@@ -359,4 +359,13 @@ export default {
   "Classic": "Clássico",
   "Shopping District": "Zona comercial",
   "The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.": "O campo onde a partida é jogada: o clássico, um estádio dos jogos visto de cima ou um campo desenhado com as cores de um dos mapas dos jogos. Os gols têm o mesmo tamanho em todos. Online, vale a escolha do anfitrião para os dois jogadores.",
+  "Your team kit:": "Uniforme da sua equipe:",
+  "Rival team kit:": "Uniforme do rival:",
+  "Kits…": "Uniformes…",
+  "Kit preview": "Prévia do uniforme",
+  "Plain colour": "Cor lisa",
+  "👕 Kits": "👕 Uniformes",
+  "Team kit": "Uniforme",
+  "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Escolha o uniforme da sua equipe: o de casa ou de fora de qualquer equipe, ou Automático para o da equipe de onde vem a maioria do seu time titular. Para uma cor lisa, use a amostra de cor.",
+  "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "O que um time veste em campo: o seu na aba Eu, o do rival da IA na aba Rival. No Automático é o uniforme dos jogos da equipe de onde vem a maioria desse time. Uniformes… deixa escolher o de casa ou de fora de qualquer equipe, e a amostra de cor dá um uniforme liso nessa cor. A prévia mostra um jogador de linha e o goleiro. Se os dois lados ficarem parecidos demais, o rival troca para o outro uniforme, ou uma cor lisa bem diferente. Um rival real conectado sempre escolhe o seu.",
 };

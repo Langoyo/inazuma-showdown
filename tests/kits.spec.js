@@ -117,3 +117,62 @@ test.describe('kits and emblems', () => {
     ]);
   });
 });
+
+test.describe('kit picker', () => {
+  const preview = (page, sel = '#kit-preview') => page.evaluate((sel) => {
+    const c = document.querySelector(sel), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n;
+  }, sel);
+
+  test('Kits… lists Automatic and every team\'s home and away kit, each with a player and keeper preview', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    expect(await preview(page)).toBeGreaterThan(100);
+    await expect(page.locator('#kit-desc')).toHaveText(/Raimon · Home \(Automatic\)/);
+    await page.click('#kit-pick-btn');
+    await expect(page.locator('#teams-title')).toHaveText('👕 Kits');
+    await expect(page.locator('.team-tile').first()).toHaveClass(/selected/); // Automatic
+    await page.fill('#teams-search', 'royal academy');
+    const metas = await page.locator('.team-tile .tile-meta').allTextContents();
+    expect(metas).toContain('Home'); expect(metas).toContain('Away');
+    expect(await page.locator('.team-tile canvas.tile-kit-preview').count()).toBe(await page.locator('.team-tile').count());
+    expect(await preview(page, '.team-tile canvas.tile-kit-preview')).toBeGreaterThan(100);
+  });
+
+  test('picking another team\'s away kit is what the match wears; the swatch and Automatic undo it', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    await page.click('#kit-pick-btn');
+    await page.fill('#teams-search', 'zeus');
+    await page.locator('.team-tile[data-key="Zeus#away"]').click();
+    await expect(page.locator('#teams-panel')).toBeHidden();
+    await expect(page.locator('#kit-desc')).toHaveText('Zeus · Away');
+    await expect(page.locator('#my-team-color-auto')).not.toBeChecked();
+    // A plain colour replaces the kit…
+    await page.fill('#my-team-color', '#00ff00');
+    await page.dispatchEvent('#my-team-color', 'input');
+    expect(await page.evaluate(() => [window.__scene.myKit, window.__scene.myTeamColor])).toEqual([null, '#00ff00']);
+    await expect(page.locator('#kit-desc')).toHaveText('Plain colour');
+    // …Automatic clears both; pick Zeus away again and play.
+    await page.check('#my-team-color-auto');
+    expect(await page.evaluate(() => [window.__scene.myKit, window.__scene.myTeamColor])).toEqual([null, null]);
+    await page.click('#kit-pick-btn');
+    await page.fill('#teams-search', 'zeus');
+    await page.locator('.team-tile[data-key="Zeus#away"]').click();
+    await start(page);
+    const r = await page.evaluate(() => ({ kind: window.__scene.kitA.kind, shirt: window.__scene.kitA.field.shirt }));
+    const zeus = await page.evaluate(async () => (await import('/src/data/kits.js')).kitsByKey('Zeus').away.shirt);
+    expect(r).toEqual({ kind: 'away', shirt: zeus });
+  });
+
+  test('a rival picking the same kit switches to its other one', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    const r = await page.evaluate(() => {
+      const s = window.__scene, ids = s.squadSlots.filter(Boolean);
+      s._assignKits({ starterIds: ids, kit: { key: 'Zeus', which: 'home' } }, { starterIds: ids, kit: { key: 'Zeus', which: 'home' } });
+      return [s.kitA.kind, s.kitB.kind];
+    });
+    expect(r).toEqual(['home', 'away']);
+  });
+});

@@ -359,4 +359,13 @@ export default {
   "Classic": "Klassisch",
   "Shopping District": "Einkaufsviertel",
   "The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.": "Der Platz, auf dem gespielt wird: der klassische, ein Stadion aus den Spielen von oben gesehen oder ein Platz in den Farben eines Platzes von den Karten der Spiele. Die Tore sind überall gleich groß. Online sehen beide Spieler die Wahl des Hosts.",
+  "Your team kit:": "Trikot deines Teams:",
+  "Rival team kit:": "Trikot des Gegners:",
+  "Kits…": "Trikots…",
+  "Kit preview": "Trikot-Vorschau",
+  "Plain colour": "Einfarbig",
+  "👕 Kits": "👕 Trikots",
+  "Team kit": "Trikot",
+  "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Wähle das Trikot deines Teams: das Heim- oder Auswärtstrikot eines beliebigen Teams, oder Automatisch für das Trikot des Teams, aus dem die meisten deiner Startelf kommen. Für eine einfache Farbe nimm das Farbfeld.",
+  "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "Was eine Elf auf dem Platz trägt: deine im Tab Ich, die des KI-Gegners im Tab Gegner. Auf Automatisch ist es das Trikot aus den Spielen von dem Team, aus dem die meisten dieser Elf kommen. Mit Trikots… wählst du stattdessen das Heim- oder Auswärtstrikot eines beliebigen Teams, und das Farbfeld ergibt ein einfarbiges Trikot. Die Vorschau zeigt einen Feldspieler und den Torwart. Sehen sich beide Seiten zu ähnlich, wechselt der Gegner zu seinem anderen Trikot oder einer klar anderen Farbe. Ein echter verbundener Gegner wählt immer selbst.",
 };

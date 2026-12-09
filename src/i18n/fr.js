@@ -359,4 +359,13 @@ export default {
   "Classic": "Classique",
   "Shopping District": "Quartier commerçant",
   "The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.": "Le terrain du match : le classique, un stade des jeux vu de dessus, ou un terrain dessiné aux couleurs d'un de ceux des cartes des jeux. Les buts ont la même taille partout. En ligne, c'est le choix de l'hôte que voient les deux joueurs.",
+  "Your team kit:": "Tenue de ton équipe :",
+  "Rival team kit:": "Tenue de l'équipe adverse :",
+  "Kits…": "Tenues…",
+  "Kit preview": "Aperçu de la tenue",
+  "Plain colour": "Couleur unie",
+  "👕 Kits": "👕 Tenues",
+  "Team kit": "Tenue",
+  "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Choisis la tenue de ton équipe : celle à domicile ou à l'extérieur de n'importe quelle équipe, ou Automatique pour celle de l'équipe d'où viennent la plupart de tes titulaires. Pour une couleur unie, utilise le nuancier.",
+  "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "Ce que porte un onze sur le terrain : le tien dans l'onglet Moi, celui de l'adversaire IA dans l'onglet Adversaire. En Automatique, c'est la tenue des jeux de l'équipe d'où viennent la plupart de ces titulaires. Tenues… permet de choisir la tenue domicile ou extérieur de n'importe quelle équipe, et le nuancier donne une tenue unie de cette couleur. L'aperçu montre un joueur de champ et le gardien. Si les deux équipes se ressemblent trop, l'adversaire passe à son autre tenue, ou à une couleur unie bien distincte. Un vrai adversaire connecté choisit toujours la sienne.",
 };

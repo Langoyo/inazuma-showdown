@@ -28,6 +28,15 @@ export function teamKits(team, game) {
   return k ? { home: toInts(k.home), away: toInts(k.away), homeGK: toInts(k.homeGK), awayGK: toInts(k.awayGK) } : null;
 }
 
+/** Every team with known kits, as { key, team, go } (key may carry |GO,
+ *  the GO era's own kit). */
+export function allKitTeams() {
+  return Object.keys(KITS).map((key) => ({ key, team: key.split('|')[0], go: key.endsWith('|GO') }));
+}
+
+/** A team's kits by its key (as allKitTeams gives it), or null. */
+export const kitsByKey = (key) => (key && KITS[key] ? teamKits(key.split('|')[0], key.endsWith('|GO') ? 'GO' : null) : null);
+
 /** The team's emblem image URL, or null. */
 export function teamEmblem(team, game) {
   return (team && EMBLEMS[variantKey(EMBLEMS, team, game)]) || null;

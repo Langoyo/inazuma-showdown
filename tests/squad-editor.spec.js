@@ -122,12 +122,12 @@ test.describe('team color selector', () => {
     await page.fill('#my-team-color', '#00ff00');
     await page.dispatchEvent('#my-team-color', 'input');
     await page.click('#squad-side-tabs [data-side="rival"]');
-    await expect(page.locator('#team-color-label')).toHaveText('Rival team color:');
+    await expect(page.locator('#team-color-label')).toHaveText('Rival team kit:');
     await expect(page.locator('#my-team-color-auto')).toBeChecked(); // the rival starts on Automatic
     await page.fill('#my-team-color', '#ff00ff');
     await page.dispatchEvent('#my-team-color', 'input');
     await page.click('#squad-side-tabs [data-side="me"]');
-    await expect(page.locator('#team-color-label')).toHaveText('Your team color:');
+    await expect(page.locator('#team-color-label')).toHaveText('Your team kit:');
     expect(await page.inputValue('#my-team-color')).toBe('#00ff00');
     await page.click('#confirm-squad-btn');
     await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
@@ -181,7 +181,8 @@ test.describe('team color selector', () => {
     const back = await page.evaluate(() => ({
       myTeamColor: window.__scene.myTeamColor,
       swatch: document.getElementById('my-team-color').value,
-      derived: window.__scene._css3(window.__scene._squadColor(window.__scene.squadSlots.filter(Boolean), 0x3399ff)),
+      // The shirt of the kit Automatic works out to (the preview's).
+      derived: (() => { const s = window.__scene, c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff); return s._css3(s._wearKit(c, 'home').field.shirt); })(),
     }));
     expect(back.myTeamColor).toBeNull();
     expect(back.swatch).toBe(back.derived);

@@ -4,6 +4,23 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Pick your kit, with a preview
+- **The colour row is now a kit row.** It shows a preview (an outfield
+  player and the keeper, drawn from the match's own sprite layers) and what
+  it is, e.g. "Raimon · Home (Automatic)". There are three ways to choose:
+  - **Automatic:** the games' kit of the team most of the XI comes from, as
+    before.
+  - **Kits…:** a panel with every team's home and away kit (GO-era kits
+    too), each tile with its own preview.
+  - **The colour swatch:** a plain kit in that colour.
+- A kit and a plain colour replace each other; ticking Automatic clears
+  both. The swatch shows the kit's shirt while a kit is picked. It works on
+  the Rival tab too.
+- The kit travels with the squad (`payload.kit`), so an online opponent sees
+  it too. If both sides pick alike, the rival switches to its other kit, or
+  else to a plain colour that stands apart.
+- Tests: `kits.spec.js` (the panel, picking and undoing, the clash switch).
+
 ## Pick the field; eight-way players; emblem-only scoreboard
 - **A Field menu** in the squad editor (`src/data/fields.js`). The choice is
   remembered in the browser and travels with the squad. Online, the host's
