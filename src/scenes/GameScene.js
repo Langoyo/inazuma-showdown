@@ -1428,7 +1428,9 @@ export default class GameScene extends Phaser.Scene {
     this._fillSquadByPosition(this._entrantPool(t.key),{best:true});
     this._edSetColor(null); this._edSetKit(null); this._edSetEmblem(null);
     const nameEl=document.getElementById('squad-team-name');
-    if(this.editSide!=='rival'&&!nameEl.value.trim()) nameEl.value=t.label;
+    // The name follows the team picked, unless you typed one of your own.
+    const cur=nameEl.value.trim();
+    if(this.editSide!=='rival'&&(!cur||cur===this._autoTeamName)){ nameEl.value=t.label; this._autoTeamName=t.label; }
     this._squadSel=null; this._pickPosFilter=null;
     this._syncTeamColorUI(); this._renderPitch(); this._renderPickList();
     this._closeTeamsPanel();

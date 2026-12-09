@@ -198,3 +198,14 @@ test.describe('Teams drawer', () => {
     });
   }
 });
+
+test('picking another team renames the squad too, but never over a name you typed', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await pickTeam(page, 'raimon');
+  await expect(page.locator('#squad-team-name')).toHaveValue('Raimon');
+  await pickTeam(page, 'zeus');
+  await expect(page.locator('#squad-team-name')).toHaveValue('Zeus');
+  await page.fill('#squad-team-name', 'My Eleven');
+  await pickTeam(page, 'raimon');
+  await expect(page.locator('#squad-team-name')).toHaveValue('My Eleven');
+});

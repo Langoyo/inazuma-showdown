@@ -5,6 +5,8 @@ this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
 ## The Teams panel is a drawer from the right
+- Fix: picking another team now renames the squad too (it used to keep
+  the first team's name). A name you typed yourself is never replaced.
 - The Teams panel (and the emblem and Kits pickers that share it) slides
   in from the right, like Browse Players on a phone.
   - It stops right above the confirm bar, measured when it opens because
