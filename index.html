@@ -360,7 +360,10 @@
          get different caps rather than one shared column width. Matched
          here so each tab still lines up above its own column below. */
       #squad-view-tabs .section-toggle:first-child { flex: 0 0 380px; }
-      #squad-view-tabs .section-toggle:last-child { flex: 0 0 640px; }
+      /* Browse Players and Teams share the 640px above the players column. */
+      #squad-view-tabs { justify-content: center; }
+      #squad-view-tabs .section-toggle[data-view="players"] { flex: 0 0 calc(640px - 20px - 170px); }
+      #squad-view-tabs #teams-tab-btn { flex: 0 0 170px; }
       #squad-columns { flex-direction: row; align-items: flex-start; justify-content: center; gap: 20px; max-width: 1100px; }
       .squad-column { width: auto; }
       .squad-column + .squad-column { margin-top: 0; }
@@ -402,7 +405,10 @@
            overflowing well past the viewport's actual right edge.
            Needs explicit `width: auto` so left+right are what compute it. */
         width: auto;
-        z-index: 33; margin: 0; max-width: none; overflow-y: auto;
+        z-index: 33; margin: 0; max-width: none;
+        /* A column: filters on top, the page buttons pinned at the bottom,
+           and only the player cards in between scroll. */
+        display: flex; flex-direction: column; overflow: hidden;
         box-shadow: -8px 0 20px rgba(0,0,0,.6);
         border-width: 0 0 0 3px;
       }
@@ -420,12 +426,16 @@
       #squad-players-drawer-close { display: block; }
     }
     /* Inside the narrow drawer: two players per row with room for their
-       names, and compact filters, so nothing is squeezed or spills sideways. How many
-       players a page holds is worked out from the space left (see
-       _pickPageSize), so the page buttons are always in view. */
+       names, and compact filters, so nothing is squeezed or spills sideways.
+       The list takes the height left and scrolls; the page buttons stay put. */
     @media (max-width: 899px) {
       #squad-players-view.drawer-open { overflow-x: hidden; padding: 8px 10px; }
-      #squad-players-view.drawer-open #squad-pick-list { grid-template-columns: 1fr 1fr; max-width: none; gap: 6px; }
+      #squad-players-view.drawer-open > * { flex: none; }
+      #squad-players-view.drawer-open #squad-players-drawer-close { align-self: flex-end; }
+      #squad-players-view.drawer-open #squad-pick-list {
+        grid-template-columns: 1fr 1fr; max-width: none; gap: 6px;
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; align-content: start;
+      }
       /* Two narrow columns: the name gets a line of its own under the
          portrait, position and rating, and may wrap, so it's never cut. */
       #squad-players-view.drawer-open .pick-card { padding: 4px 5px; min-width: 0; }
@@ -443,7 +453,7 @@
       #squad-players-view.drawer-open #squad-search-row select { padding: 3px 6px; font-size: 12px; border-width: 3px; }
       #squad-players-view.drawer-open .filter-reset-btn { width: 22px; font-size: 10px; }
       #squad-players-view.drawer-open #squad-whole-team-btn { flex: 1 1 100%; font-size: 11px; padding: 2px 6px; }
-      #squad-players-view.drawer-open #squad-filters-toggle { max-width: none; margin-bottom: 6px; }
+      #squad-players-view.drawer-open #squad-filters-toggle { max-width: none; margin-bottom: 6px; width: auto; align-self: stretch; }
       #squad-players-view.drawer-open #pick-pager { margin-top: 6px !important; }
     }
     #pick-scope {
@@ -602,6 +612,9 @@
     #squad-pick-list {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(126px,1fr));
       gap: 8px; width: 100%; max-width: 500px; padding-bottom: 4px;
+      /* On a wide screen its height is set by _fitPickList; the cards
+         scroll inside it, the page buttons below stay in view. */
+      overflow-y: auto; overscroll-behavior: contain; align-content: start;
     }
     .pick-card {
       background: var(--panel); border: 2px solid transparent;

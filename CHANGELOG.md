@@ -4,6 +4,20 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Browse Players: 30 a page again, only the cards scroll
+- Pages hold 30 players again, instead of only as many as fit on screen.
+- The page buttons stay in view; only the player cards scroll.
+  - **On a phone:** the drawer is a column. Filters are on top, Prev/Next
+    are pinned at the bottom, and the list scrolls in between.
+  - **On a wide screen:** the list's height ends above the confirm bar
+    (`_fitPickList`), refitted when the window or filters change size.
+  - A new page starts at the top of the list.
+- On a wide screen, Browse Players and the Teams tab share the space above
+  the players column, so Browse Players isn't squashed.
+- Tests: `squad-editor.spec.js` pagination, rewritten for this. The
+  camera tests now target the game's canvas, since the kit preview is a
+  canvas too.
+
 ## Pick your kit, with a preview
 - **The colour row is now a kit row.** It shows a preview (an outfield
   player and the keeper, drawn from the match's own sprite layers) and what

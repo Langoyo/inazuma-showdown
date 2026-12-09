@@ -265,44 +265,52 @@ test.describe('position-relevant stats on a search-list card', () => {
 });
 
 test.describe('player list pagination', () => {
-  // The page holds as many players as fit, so the page buttons are always
-  // in view: no scrolling, nothing spilling sideways, no names cut off.
+  // 30 players a page; only the cards scroll, so the page buttons stay in
+  // view at the bottom, with nothing spilling sideways and no names cut off.
   const fits = (page) => page.evaluate(() => {
-    const d = document.getElementById('squad-players-view');
+    const d = document.getElementById('squad-players-view'), list = document.getElementById('squad-pick-list');
     const inDrawer = getComputedStyle(d).position === 'fixed';
     const sc = inDrawer ? d : document.getElementById('squad-editor-panel');
     const bottom = inDrawer ? d.getBoundingClientRect().bottom : document.getElementById('confirm-bar').getBoundingClientRect().top;
     const names = [...document.querySelectorAll('#squad-pick-list .pick-name')];
     return {
       cards: names.length,
-      pagerInView: document.getElementById('pick-pager').getBoundingClientRect().bottom <= bottom,
+      pagerInView: document.getElementById('pick-pager').getBoundingClientRect().bottom <= bottom + 0.5,
       drawerScrolls: inDrawer && d.scrollHeight > d.clientHeight + 2,
+      listScrolls: list.scrollHeight > list.clientHeight + 2,
       sideways: sc.scrollWidth > sc.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth,
       cut: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
     };
   });
   for (const [w, h] of [[390, 800], [360, 640], [420, 900], [800, 400]]) {
-    test(`the phone drawer fits its page without scrolling (${w}×${h})`, async ({ page }) => {
+    test(`the phone drawer shows 30 players, scrolls only the cards and keeps the page buttons in view (${w}×${h})`, async ({ page }) => {
       await page.setViewportSize({ width: w, height: h });
       await waitForRosterLoaded(page);
       await page.click('button[data-view="players"]');
       await page.waitForTimeout(400);
       const r = await fits(page);
-      expect(r.cards).toBeGreaterThan(0);
-      expect(r).toMatchObject({ pagerInView: true, drawerScrolls: false, sideways: false, cut: 0 });
+      expect(r).toMatchObject({ cards: 30, listScrolls: true, pagerInView: true, drawerScrolls: false, sideways: false, cut: 0 });
+      // Scrolled to the end of the cards, the buttons haven't moved.
+      const before = await page.locator('#pick-pager').boundingBox();
+      await page.evaluate(() => { const l = document.getElementById('squad-pick-list'); l.scrollTop = l.scrollHeight; });
+      expect(await page.locator('#pick-pager').boundingBox()).toEqual(before);
+      // A new page starts back at the top of the cards.
+      await page.click('#pick-next-btn');
+      expect(await page.evaluate(() => document.getElementById('squad-pick-list').scrollTop)).toBe(0);
     });
   }
-  test('on a wide screen the page fits above the confirm bar, and grows with the window', async ({ page }) => {
+  test('on a wide screen the cards scroll in a list that ends above the confirm bar, taller in a taller window', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await waitForRosterLoaded(page);
     await page.waitForTimeout(400);
     const small = await fits(page);
-    expect(small).toMatchObject({ pagerInView: true, sideways: false });
+    expect(small).toMatchObject({ cards: 30, pagerInView: true, sideways: false, listScrolls: true });
+    const h1 = await page.evaluate(() => document.getElementById('squad-pick-list').clientHeight);
     await page.setViewportSize({ width: 1280, height: 1100 });
     await page.waitForTimeout(500);
     const tall = await fits(page);
-    expect(tall.pagerInView).toBe(true);
-    expect(tall.cards).toBeGreaterThan(small.cards);
+    expect(tall).toMatchObject({ cards: 30, pagerInView: true });
+    expect(await page.evaluate(() => document.getElementById('squad-pick-list').clientHeight)).toBeGreaterThan(h1);
   });
 
   test('pages through results and resets to page 1 on a new search', async ({ page }) => {

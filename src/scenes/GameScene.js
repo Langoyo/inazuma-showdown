@@ -31,6 +31,8 @@ const GOAL_CLICK_MARGIN = 80;
 // instead of jammed under the scoreboard or the PT bar. GOAL_DEPTH is how far
 // the goal box reaches back — a box is a far easier tap target than a line.
 const GOAL_RUNOFF       = 170;
+const PICK_PAGE_SIZE    = 30;  // players per Browse Players page
+const PICK_LIST_MIN_H   = 150; // px: the card list's least height on a wide screen
 const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
 const GOAL_DEPTH        = 90;
 // How long the full-time screen stays up before it drops back to the menu.
@@ -1512,8 +1514,7 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('teams-close').addEventListener('click',()=>this._closeTeamsPanel());
     document.getElementById('teams-panel').addEventListener('click',e=>{ if(e.target.id==='teams-panel') this._closeTeamsPanel(); });
     document.getElementById('teams-search').addEventListener('input',()=>this._renderTeamsPanel());
-    // A rotated phone or a resized window has room for a different number
-    // of players per page.
+    // A rotated phone or a resized window: the list's height is refitted.
     // Also whenever the list itself changes size: the editor or drawer
     // opening (the list can't be measured while hidden), filters folding.
     let refit=null;
@@ -1524,8 +1525,8 @@ export default class GameScene extends Phaser.Scene {
       new ResizeObserver(([entry])=>{ const w=Math.round(entry.contentRect.width); if(w&&w!==lastW){ lastW=w; scheduleRefit(); } }).observe(document.getElementById('squad-pick-list'));
       new ResizeObserver(scheduleRefit).observe(document.getElementById('squad-filters-body'));
     }
-    document.getElementById('pick-prev-btn').addEventListener('click',()=>{ this._pickPage=Math.max(0,this._pickPage-1); this._renderPickList(); });
-    document.getElementById('pick-next-btn').addEventListener('click',()=>{ this._pickPage++; this._renderPickList(); });
+    document.getElementById('pick-prev-btn').addEventListener('click',()=>{ this._pickPage=Math.max(0,this._pickPage-1); this._renderPickList(); document.getElementById('squad-pick-list').scrollTop=0; });
+    document.getElementById('pick-next-btn').addEventListener('click',()=>{ this._pickPage++; this._renderPickList(); document.getElementById('squad-pick-list').scrollTop=0; });
     document.getElementById('squad-remove-btn').addEventListener('click',()=>this._removeSelectedFromSquad());
     document.getElementById('squad-place-cancel-btn').addEventListener('click',()=>{ this._squadSel=null; this._pickPosFilter=null; this._renderPitch(); this._renderPickList(); });
     document.getElementById('pick-scope-clear').addEventListener('click',()=>{ this._pickPosFilter=null; this._renderPickListReset(); });
@@ -2653,30 +2654,21 @@ export default class GameScene extends Phaser.Scene {
    *  otherwise a narrowed search could leave you stranded on a page past
    *  the end, looking at an empty list with no clue why. */
   _renderPickListReset(){ this._pickPage=0; this._renderPickList(); }
-  /** How many players a page holds: as many rows as fit between the top of
-   *  the list and the bottom of what's on screen (the drawer's bottom on a
-   *  phone, the confirm bar on a wide screen), leaving room for the page
-   *  buttons — so the list never has to be scrolled to reach them. At
-   *  least one row. Measured from a card already drawn (their height
-   *  varies with the layout); while the list is hidden, the last answer. */
-  _pickPageSize(){
+  /** Keeps the page buttons in view: only the player cards scroll. In the
+   *  phone drawer that's CSS (the drawer is a column and the list takes the
+   *  space left). On a wide screen the list gets a height that ends above
+   *  the confirm bar, measured as if the panel were scrolled to its start,
+   *  with room for the page buttons. */
+  _fitPickList(){
     const list=document.getElementById('squad-pick-list');
-    const fallback=this._pickPageSizeLast||12;
-    if(!list||!list.offsetParent) return fallback;
+    if(!list||!list.offsetParent) return;
     const drawer=document.getElementById('squad-players-view');
-    const inDrawer=drawer.classList.contains('drawer-open')&&getComputedStyle(drawer).position==='fixed';
-    const scroller=inDrawer?drawer:document.getElementById('squad-editor-panel');
-    const gap=8;
-    const cols=Math.max(1,getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length);
-    const card=list.querySelector('.pick-card');
-    const rowH=(card?card.getBoundingClientRect().height:74)+gap;
-    // The list's top as if the panel were scrolled to its start, so the
-    // answer doesn't change with how far down you've scrolled.
+    if(drawer.classList.contains('drawer-open')&&getComputedStyle(drawer).position==='fixed'){ list.style.maxHeight=''; return; }
+    const scroller=document.getElementById('squad-editor-panel');
     const top=list.getBoundingClientRect().top-scroller.getBoundingClientRect().top+scroller.scrollTop;
     const pagerH=(document.getElementById('pick-pager')?.offsetHeight||40)+12;
-    const reserve=inDrawer?8:(document.getElementById('confirm-bar')?.offsetHeight||70)+8;
-    const rows=Math.max(1,Math.floor((scroller.clientHeight-top-pagerH-reserve+gap)/rowH));
-    return (this._pickPageSizeLast=rows*cols);
+    const reserve=(document.getElementById('confirm-bar')?.offsetHeight||70)+8;
+    list.style.maxHeight=`${Math.max(PICK_LIST_MIN_H,scroller.clientHeight-top-pagerH-reserve)}px`;
   }
   _renderPickList(){
     const list=document.getElementById('squad-pick-list');
@@ -2684,7 +2676,7 @@ export default class GameScene extends Phaser.Scene {
     const gf=document.getElementById('squad-game-filter').value;
     const {team:tfTeam,game:tfGame}=this._parseTeamFilter(document.getElementById('squad-team-filter').value);
     const sortKey=document.getElementById('squad-sort-select').value;
-    const inSquad=this._allInSquad(); const PAGE_SIZE=this._pickPageSize();
+    const inSquad=this._allInSquad(); const PAGE_SIZE=PICK_PAGE_SIZE;
     const sel=this._squadSel;
     // _pickPosFilter is the "scope" lock set when tapping an empty pitch
     // spot (narrows to that slot's role, with its own banner/clear button
@@ -2725,12 +2717,7 @@ export default class GameScene extends Phaser.Scene {
       list.appendChild(card);
     });
     document.getElementById('squad-whole-team-btn').disabled=!gf&&!tfTeam;
-    // Now that cards are drawn, check the page size against their real
-    // height, and redraw once if it was off (keeping the same players in view).
-    if(!this._pickRefitting){
-      const fit=this._pickPageSize();
-      if(fit!==PAGE_SIZE){ this._pickRefitting=true; this._pickPage=Math.floor(this._pickPage*PAGE_SIZE/fit); this._renderPickList(); this._pickRefitting=false; }
-    }
+    this._fitPickList();
   }
 
   /** Fills the XI from `pool` so every slot gets someone who actually plays
