@@ -74,6 +74,10 @@ test.describe('kickoff', () => {
     // (which would otherwise double how long it lingers — see GameScene.js).
     expect(await page.evaluate(() => window.__scene.confrontResult)).toBeNull();
 
+    // The second half's kick-off waits for its pass; once it's played the
+    // clock runs again.
+    expect(await page.evaluate(() => window.__scene.setPiece?.kind)).toBe('kickoff');
+    await page.evaluate(() => { window.__scene.setPiece = null; });
     const secBefore = await page.evaluate(() => window.__scene.matchClock.secondsRemaining);
     await page.waitForTimeout(500);
     const secAfter = await page.evaluate(() => window.__scene.matchClock.secondsRemaining);

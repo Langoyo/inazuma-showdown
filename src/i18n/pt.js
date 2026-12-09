@@ -1,7 +1,6 @@
 // Interface strings: English text → Portuguese (see src/i18n/index.js).
 // Player, team and supertechnique names are never translated.
 export default {
-  "🤖 Solo (vs AI)": "🤖 Solo (contra a IA)",
   "Got it": "Entendido",
   "👤 Account": "👤 Conta",
   "Loading…": "Carregando…",
@@ -180,7 +179,6 @@ export default {
   "You are {name}": "Você é {name}",
   "⚠ There are {n} other players in this match — close extra tabs, or check you both typed the right names.": "⚠ Há {n} outros jogadores nesta partida — feche as abas extras ou confiram se os dois digitaram os nomes certos.",
   "waiting for {rival}": "esperando {rival}",
-  "share code {code}": "compartilhe o código {code}",
   "Not connected yet": "Ainda não conectado",
   "looking for your rival… {n}s": "procurando seu rival… {n} s",
   "Connected · you're the host": "Conectado · você é o anfitrião",
@@ -368,4 +366,7 @@ export default {
   "Team kit": "Uniforme",
   "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Escolha o uniforme da sua equipe: o de casa ou de fora de qualquer equipe, ou Automático para o da equipe de onde vem a maioria do seu time titular. Para uma cor lisa, use a amostra de cor.",
   "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "O que um time veste em campo: o seu na aba Eu, o do rival da IA na aba Rival. No Automático é o uniforme dos jogos da equipe de onde vem a maioria desse time. Uniformes… deixa escolher o de casa ou de fora de qualquer equipe, e a amostra de cor dá um uniforme liso nessa cor. A prévia mostra um jogador de linha e o goleiro. Se os dois lados ficarem parecidos demais, o rival troca para o outro uniforme, ou uma cor lisa bem diferente. Um rival real conectado sempre escolhe o seu.",
+  "waiting for your rival": "esperando seu rival",
+  "Throw-in: tap a teammate to pass": "Lateral: toque num companheiro para passar",
+  "Kick-off: tap a teammate to pass": "Saída de bola: toque num companheiro para passar",
 };

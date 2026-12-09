@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { connectToRoom, getOrCreateRoomCode, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
+import { connectToRoom, offlineNet, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
 import { AccountController } from '../account/account.js';
 import { t as tr, getLanguage, setLanguage, LANGUAGES } from '../i18n/index.js';
 import { techniqueWords, rosterTechniqueNames } from '../account/guestName.js';
@@ -146,9 +146,19 @@ const HALF_S            = 3 * 60;
 const HALFTIME_PAUSE_MS = 3000; // how long play freezes for the half-time break
 const GOAL_PAUSE_MS     = 2500; // how long play freezes to show the goal banner
 const OFFSIDE_PAUSE_MS  = 1500; // play freezes after an offside while the offside side drops back to its own half
-const AI_SUB_CHECK_MS   = 8000; // how often the AI reconsiders its own lineup
-const AI_SUB_STAMINA    = 0.35; // fraction of maxStamina below which a player becomes a sub candidate
+// Kick-offs and throw-ins: play stands still (clock included) until the
+// taker passes; they can't run with it or shoot. The AI takes its time for a
+// beat; a human who never passes gets one played for them to the nearest
+// teammate, so an online match can't stall on it.
+const SETPIECE_AI_MS    = 1400;
+const SETPIECE_AUTO_MS  = 12000;
 const AI_MAX_SUBS       = 3;    // matches the real substitution limit
+// How often (and how early) the AI reconsiders its own lineup comes from its
+// level: AI_LEVELS[level].sub = { every: ms between checks, stamina: fraction
+// of maxStamina below which a player is a candidate, sp: whether running out
+// of PT for any of their techniques makes them one too, pick: 'any' (first
+// on the bench), 'position' (same position if there is one), 'best' (the
+// strongest bench player for that position) }.
 const STATE_HZ          = 30;
 // Guest → host input: at most this often while only its runs change, at
 // once for a tap, and a heartbeat otherwise (see _sendInputMaybe).
@@ -389,14 +399,14 @@ const RATING_WEIGHTS = {
 // runners (see _defensivePlan); your own teammates always use the
 // PRESS_ENGAGE_RANGE / MARK_RANGE / MARK_BLEND defaults (= hard).
 const AI_LEVELS = {
-  easy:   { techChance:0.70, shootRange:420, shootChance:0.70, passChance:0.022, statMul:1.00, vision:0,   through:0.15, aimSkill:0.30, press:150, markRange:150, markBlend:0.35 },
-  normal: { techChance:0.75, shootRange:445, shootChance:0.75, passChance:0.024, statMul:1.04, vision:0,   through:0.30, aimSkill:0.50, press:180, markRange:180, markBlend:0.45 },
+  easy:   { techChance:0.70, shootRange:420, shootChance:0.70, passChance:0.022, statMul:1.00, vision:0,   through:0.15, aimSkill:0.30, press:150, markRange:150, markBlend:0.35, sub:{ every:15000, stamina:0.20, sp:false, pick:'any' } },
+  normal: { techChance:0.75, shootRange:445, shootChance:0.75, passChance:0.024, statMul:1.04, vision:0,   through:0.30, aimSkill:0.50, press:180, markRange:180, markBlend:0.45, sub:{ every:9000, stamina:0.30, sp:true, pick:'position' } },
   // Hard and Expert pick their shots (shotGate, see _aiShouldShoot) instead
   // of firing the instant they're in range; tighter defending makes up for it.
   hard:   { techChance:0.90, shootRange:470, shootChance:0.90, passChance:0.034, statMul:1.18, vision:100, through:0.80, aimSkill:0.85, press:245, markRange:220, markBlend:0.65,
-            shotGate:{ closeRange:250, maxReach:0.50, pressFrac:0.6 } },
+            shotGate:{ closeRange:250, maxReach:0.50, pressFrac:0.6 }, sub:{ every:6000, stamina:0.40, sp:true, pick:'best' } },
   expert: { techChance:0.97, shootRange:520, shootChance:0.97, passChance:0.042, statMul:1.30, vision:160, through:1.00, aimSkill:1.00, press:275, markRange:240, markBlend:0.75,
-            shotGate:{ closeRange:270, maxReach:0.55, pressFrac:0.6 } }
+            shotGate:{ closeRange:270, maxReach:0.55, pressFrac:0.6 }, sub:{ every:4000, stamina:0.45, sp:true, pick:'best' } }
 };
 const AI_LEVEL_DEFAULT = 'normal';
 const AI_LEVEL_LABEL = { easy:'Easy', normal:'Normal', hard:'Hard', expert:'Expert' };
@@ -556,10 +566,13 @@ export default class GameScene extends Phaser.Scene {
     this.VP_H    = this.scale.height || VIEWPORT_H;
     this.scale.on('resize', gameSize=>this._onResize(gameSize));
 
-    this.roomCode=getOrCreateRoomCode();
-    document.getElementById('room-code').textContent=this.roomCode;
+    // No room until you pick Multiplayer and type your rival's name (then
+    // roomForPair, see _switchRoom): Solo, tournaments and stories never go
+    // online. Old links still carry ?room=; it means nothing now.
+    this.roomCode=null;
+    { const params=new URLSearchParams(window.location.search); if(params.has('room')){ params.delete('room'); const q=params.toString(); window.history.replaceState({},'',`${window.location.pathname}${q?`?${q}`:''}`); } }
     this.uiMode='solo'; // finalized once the mode-select panel resolves — see _applyUiMode
-    this._connectNet(this.roomCode);
+    this._connectNet(null);
 
     this._drawField();
     this.pathGfx=this.add.graphics();
@@ -640,7 +653,9 @@ export default class GameScene extends Phaser.Scene {
     this.rivalBenchIds=new Set();
     this.rivalFormation=DEFAULT_FORMATION;
     this.aiLevel=AI_LEVEL_DEFAULT;
-    this.aiSubsUsed=0; this._aiSubCheckAt=0;
+    this.aiSubsUsed=0; this._aiSubCheckAt=0; this._aiSubbedOff=new Set();
+    this.setPiece=null; // a kick-off or throw-in waiting for its pass (host)
+    this.queuedPass=null; // a pass lined up during a duel (see _resolveQueuedPass)
     this.mySquadConfirmed=false;
     this.mySquadPayload=null;
     this.remoteSquadPayload=null;
@@ -776,8 +791,10 @@ export default class GameScene extends Phaser.Scene {
    *  every handler that depends on `this.net` — extracted so a manual room
    *  switch (joining a friend's code instead of your own) can redo this
    *  without duplicating it. */
+  /** Joins room `code`, or with none sets up the same handlers on an
+   *  offline stand-in that never connects (see offlineNet). */
   _connectNet(code){
-    this.net=connectToRoom(code);
+    this.net=code?connectToRoom(code):offlineNet();
     this.role=this._roleNow();
     // isHost() at this exact instant is only a guess: the WebRTC handshake
     // hasn't happened yet, so both browsers loading the page at once see
@@ -831,11 +848,9 @@ export default class GameScene extends Phaser.Scene {
     // Not awaited: the new room is joined at once, so nothing that runs
     // right after (the editor opening, its status line) sees the old one.
     try{ this.net.room.leave()?.catch?.(()=>{}); }catch{}
-    const params=new URLSearchParams(window.location.search);
-    params.set('room',newCode);
-    window.history.replaceState({},'',`${window.location.pathname}?${params}`);
     this.roomCode=newCode;
     document.getElementById('room-code').textContent=label;
+    document.getElementById('room-ui').style.display='block';
     this._connectNet(newCode);
   }
 
@@ -1124,7 +1139,7 @@ export default class GameScene extends Phaser.Scene {
       // matches, so the fixture/step being played says what this match is.
       :(this._tournamentPendingFixture||this.uiMode==='tournament')?`${tr('🏆 Tournament')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
       :(this._storyPending||this.uiMode==='story')?`${tr('📖 Story')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
-      :tr('🤖 Solo (vs AI)');
+      :tr('🤖 Solo');
     if(badge.textContent!==text) badge.textContent=text;
     badge.classList.toggle('is-multi',multi);
   }
@@ -2898,7 +2913,7 @@ export default class GameScene extends Phaser.Scene {
       // until the rival turns up or the editor is left.
       const secs=this.net.searchingFor?.();
       // Who and "you are…" are in the banner above (_renderRivalBanner).
-      const who=rival?tr('waiting for {rival}',{rival}):tr('share code {code}',{code:this.roomCode});
+      const who=rival?tr('waiting for {rival}',{rival}):tr('waiting for your rival');
       text=`${tr('Not connected yet')} — ${who}`+(secs!=null?` · ${tr('looking for your rival… {n}s',{n:secs})}`:'');
       if(!this._netStatusTick) this._netStatusTick=setTimeout(()=>{ this._netStatusTick=null; this._renderNetStatus(); },1000);
     }
@@ -3774,6 +3789,7 @@ export default class GameScene extends Phaser.Scene {
     }
     if(this.confrontResult){ this.confrontResult.until+=dt; this.confrontResult.outcomeAt+=dt; }
     if(this.duelLockUntil) this.duelLockUntil+=dt;
+    if(this.setPiece){ this.setPiece.aiAt+=dt; this.setPiece.autoAt+=dt; }
     this.stunMap.forEach((until,id)=>this.stunMap.set(id,until+dt));
     this.lastStateSent+=dt;
   }
@@ -3942,30 +3958,44 @@ export default class GameScene extends Phaser.Scene {
     if(role==='B'&&this.gkIdB===req.outId) this.gkIdB=req.inId;
   }
 
-  /** Solo-vs-AI only: every so often the AI checks its own lineup and subs
-   *  off its most tired outfield player once they're running low, same as
-   *  a human would from the team panel — up to the real substitution
-   *  limit. Never touches the keeper (fatigue there doesn't mean much) or
-   *  anyone mid-duel, and prefers a bench replacement in the same
-   *  position when one's available. */
+  /** Solo-vs-AI only: every so often the AI checks its own lineup and
+   *  brings someone on for a player who's tired (stamina under its level's
+   *  threshold) or, from Normal up, out of PT for every technique they
+   *  have — up to the real substitution limit. The higher the level, the
+   *  more often it checks, the earlier it acts and the better its pick
+   *  (AI_LEVELS[level].sub). Never the keeper, never a player it already
+   *  took off, and the most worn-out candidate first. */
   _aiConsiderSub(now){
+    const rule=this._aiParams().sub||AI_LEVELS[AI_LEVEL_DEFAULT].sub;
     if(this.aiSubsUsed>=AI_MAX_SUBS||now<this._aiSubCheckAt) return;
-    this._aiSubCheckAt=now+AI_SUB_CHECK_MS;
-    if(!this.benchB?.length) return;
-    let worst=null,worstRatio=AI_SUB_STAMINA;
+    this._aiSubCheckAt=now+rule.every;
+    const off=this._aiSubbedOff||(this._aiSubbedOff=new Set());
+    const bench=(this.benchB||[]).filter(id=>!off.has(id)).map(id=>getPlayerById(id)).filter(Boolean);
+    if(!bench.length) return;
+    let worst=null,worstScore=Infinity;
     this.teamB.forEach(e=>{
       if(e.slot===0||this._isOut('B',e.id)) return;
       const st=this.statsMapB.get(e.id); if(!st) return;
       const ratio=st.stamina/st.maxStamina;
-      if(ratio<worstRatio){ worstRatio=ratio; worst=e; }
+      const spOut=rule.sp&&this._outOfTechniques(st);
+      if(ratio>=rule.stamina&&!spOut) return;
+      const score=ratio-(spOut?0.5:0); // no PT left counts as very worn out
+      if(score<worstScore){ worstScore=score; worst=e; }
     });
     if(!worst) return;
-    const outRp=getPlayerById(worst.id);
-    const bench=this.benchB.map(id=>getPlayerById(id)).filter(Boolean);
-    if(!bench.length) return;
-    const inRp=bench.find(p=>p.position===outRp?.position)||bench[0];
-    this._trySub('B',{outId:worst.id,inId:inRp.id});
+    const outRp=getPlayerById(worst.id), same=bench.filter(p=>p.position===outRp?.position);
+    const inRp=rule.pick==='any'?bench[0]
+      :rule.pick==='best'?(same.length?same:bench).reduce((a,b)=>this._playerRating(b)>this._playerRating(a)?b:a)
+      :(same[0]||bench[0]);
+    const outId=worst.id;
+    this._trySub('B',{outId,inId:inRp.id});
+    off.add(outId);
     this.aiSubsUsed+=1;
+  }
+  /** A player who has techniques but not the PT for any of them. */
+  _outOfTechniques(st){
+    const all=[...Object.values(st.techniques||{}),...(st.techniquesExtra||[])].filter(t=>t&&t.cost>0);
+    return all.length>0&&all.every(t=>st.sp<t.cost);
   }
 
   /** Swaps which of two pitch slots each of these two players occupies —
@@ -4041,6 +4071,11 @@ export default class GameScene extends Phaser.Scene {
       // as a deliberate action instead of the ball just setting off with no
       // feedback at all for where the tap landed.
       this.passMarker={x:this.gestureStart.x,y:this.gestureStart.y,until:this.time.now+PASS_MARKER_MS};
+    } else if(this.drawing&&!this.gestureMoved&&this.gestureStart&&this.matchStarted&&this._myDuel()){
+      // In a duel of yours, a tap lines up the next pass: played the moment
+      // you win it, dropped if you lose (drawn runs stay either way). See
+      // _resolveQueuedPass.
+      this.queuedPass={x:this.gestureStart.x,y:this.gestureStart.y};
     }
     this.drawing=false; this.gestureStart=null;
   }
@@ -4055,6 +4090,19 @@ export default class GameScene extends Phaser.Scene {
       : w.y<GOAL_CLICK_MARGIN&&w.y>this.WORLD_Y_MIN);
   }
   _iHavePossession(){ return this.currentPossession===this.role; }
+  /** A duel your side is in (not a shot's stages). */
+  _myDuel(){ const c=this.confrontation; return !!c&&c.type==='duel'&&(c.attackerRole===this.role||c.defenderRole===this.role); }
+  /** Once the duel a pass was lined up in is over: won, it's played (as
+   *  if tapped now); lost, it's dropped. Who has the ball is read from the
+   *  host's own possRole (currentPossession lags it by a tick there) or, on
+   *  the guest, from the state that ended the duel. */
+  _resolveQueuedPass(){
+    if(!this.queuedPass||this.confrontation) return;
+    const q=this.queuedPass; this.queuedPass=null;
+    const hostSide=!(this._online()&&this.role==='B');
+    const mine=(hostSide?this.possRole:this.currentPossession)===this.role;
+    if(mine){ this.pendingPass=q; this.passMarker={...q,until:this.time.now+PASS_MARKER_MS}; }
+  }
 
   _computeTargets(){
     const myTeam=this.role==='A'?this.teamA:this.teamB; const targets=[];
@@ -4126,6 +4174,13 @@ export default class GameScene extends Phaser.Scene {
         this._pxCircle(this.pathGfx,this.passMarker.x,this.passMarker.y,10+(1-t)*10,0x3399ff,t);
         this._pxDisc(this.pathGfx,this.passMarker.x,this.passMarker.y,5,0x3399ff,t*0.5);
       }
+    }
+    // A pass lined up during a duel: a dashed line from the ball to the spot
+    // and a pulsing ring, until the duel decides it.
+    if(this.queuedPass){
+      const q=this.queuedPass, b=this.ball?.position, pulse=0.55+0.35*Math.sin(this.time.now/160);
+      if(b) this._pxLine(this.pathGfx,[{x:b.x,y:b.y},q],0x3399ff,0.8,{dash:10,size:4});
+      this._pxCircle(this.pathGfx,q.x,q.y,12,0x3399ff,pulse);
     }
     this._drawShotPreview();
   }
@@ -5022,6 +5077,7 @@ export default class GameScene extends Phaser.Scene {
     // spot, so the line-up has to be settled before it chooses the taker.
     this._resetFormPos();
     this._placeBallAndAward(role,{x:this.FIELD_W/2,y:this.FIELD_H/2},now);
+    this._startSetPiece(role,'kickoff',now);
     if(title) this.confrontResult={title,outcome:'',until:now+bannerMs,outcomeAt:now+bannerMs};
   }
   _resetFormPos(){
@@ -5123,6 +5179,36 @@ export default class GameScene extends Phaser.Scene {
     this.duelLockUntil=now+600;
   }
 
+  /** A kick-off or throw-in for `role`: everything waits for its taker
+   *  (the active player, stood over the ball) to pass. See _setPieceTick. */
+  _startSetPiece(role,kind,now){
+    this.setPiece={role,kind,takerId:role==='A'?this.activeIdA:this.activeIdB,aiAt:now+SETPIECE_AI_MS,autoAt:now+SETPIECE_AUTO_MS};
+  }
+  /** One host tick of a set piece: nobody moves, the taker's pass (yours,
+   *  the online rival's, or the AI's after a beat) restarts play; a human
+   *  who takes too long has it played to the nearest teammate. */
+  _setPieceTick(now,myInput,inputB,aiActive){
+    const sp=this.setPiece, role=sp.role;
+    for(const e of [...this.teamA,...this.teamB]) if(e.body) this.matter.body.setVelocity(e.body,{x:0,y:0});
+    const taker=this._activeEntry(role);
+    if(!taker?.body){ this.setPiece=null; return; }
+    let target=role==='A'?myInput.passTarget:(!aiActive?inputB.passTarget:null);
+    if(!target&&role==='B'&&aiActive&&now>=sp.aiAt){
+      const pick=this._aiPickPassTarget('B',taker);
+      target=pick?{x:pick.x,y:pick.y}:this._nearestMatePos(role,taker);
+    }
+    if(!target&&now>=sp.autoAt) target=this._nearestMatePos(role,taker);
+    if(!target) return;
+    this.setPiece=null;
+    this._doPass(role,target);
+    this.duelLockUntil=Math.max(this.duelLockUntil||0,now+600);
+  }
+  _nearestMatePos(role,from){
+    const team=role==='A'?this.teamA:this.teamB; let best=null,bd=Infinity;
+    for(const e of team){ if(e===from||!e.body||this._isOut(role,e.id)) continue; const d=Phaser.Math.Distance.Between(e.body.position.x,e.body.position.y,from.body.position.x,from.body.position.y); if(d<bd){ bd=d; best=e; } }
+    return best?{x:best.body.position.x,y:best.body.position.y}:null;
+  }
+
   /** Checks whether the ball has left the pitch and, if so, restarts play
    *  with a throw-in, corner or goal kick. Returns true if it did (so the
    *  caller can skip the rest of this tick's open-play logic). */
@@ -5148,6 +5234,7 @@ export default class GameScene extends Phaser.Scene {
       const awarded=this.lastTouch&&this.lastTouch.role==='A'?'B':'A';
       const spot={x:Phaser.Math.Clamp(b.x,15,this.FIELD_W-15),y:Phaser.Math.Clamp(b.y,20,this.FIELD_H-20)};
       this._placeBallAndAward(awarded,spot,now);
+      this._startSetPiece(awarded,'throw',now);
       this.confrontResult={title:'Throw-in',outcome:'',until:now+1800,outcomeAt:now+1800};
       return true;
     }
@@ -5384,6 +5471,7 @@ export default class GameScene extends Phaser.Scene {
     if(!amHost&&this.matchStarted&&!this.clientTeamsBuilt) this._buildClientTeams();
     if(this.matchStarted) this._tickScroll(delta);
 
+    this._resolveQueuedPass();
     const targets=this.matchStarted?this._computeTargets():[];
     const myInput={targets,shootRequest:this.pendingShoot,shotAim:this.pendingShotAim,passTarget:this.pendingPass,confrontationChoice:this.pendingChoice,subRequest:this.pendingSub,repositionRequest:this.pendingReposition,formationChange:this.pendingFormChange,teamPanelRequest:this.pendingTeamPanelRequest};
     this.pendingShoot=false; this.pendingShotAim=null; this.pendingPass=null; this.pendingChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingFormChange=null; this.pendingTeamPanelRequest=null;
@@ -5465,7 +5553,7 @@ export default class GameScene extends Phaser.Scene {
     }
     this._applySquadRequests(myInput,inputB,aiActive);
     // Time stands still while a duel or shot is being decided (see _inDuel).
-    const timeRuns=!this.matchClock.ended&&!this._inDuel();
+    const timeRuns=!this.matchClock.ended&&!this._inDuel()&&!this.setPiece;
     if(timeRuns) this._tickClock(delta);
     if(timeRuns&&!this.matchClock.ended) this._tickFatigue(delta);
     if(timeRuns&&!this.matchClock.ended&&this.matchStats){
@@ -5475,6 +5563,8 @@ export default class GameScene extends Phaser.Scene {
 
     if(this.confrontation){
       this._progressConfront(now,myInput,inputB,aiActive);
+    } else if(this.setPiece&&!this.matchClock.ended){
+      this._setPieceTick(now,myInput,inputB,aiActive);
     } else if(!this.matchClock.ended && !this._checkOutOfBounds(now)){
       this._updateActive('A'); this._updateActive('B');
       this._moveTeam('A',myInput.targets,now); this._moveTeam('B',inputB.targets,now);
@@ -5505,6 +5595,7 @@ export default class GameScene extends Phaser.Scene {
     this._glueBall(); this._syncGfx();
     this._renderClock(this.matchClock);
     this._renderResultBanner(this.confrontResult,now);
+    this._renderSetPieceHint(this.setPiece);
     const as=this._statsFor('A',this.activeIdA); if(as) this._paintHUD(as.sp,as.maxSP,as.stamina,as.maxStamina);
 
     this._sendHostState(now);
@@ -5546,7 +5637,7 @@ export default class GameScene extends Phaser.Scene {
       const sendStatics=staticKey!==this._lastStaticKey||now-(this._lastKeyframeAt??-1e9)>STATE_KEYFRAME_MS;
       if(sendStatics){ this._lastStaticKey=staticKey; this._lastKeyframeAt=now; }
       const rp=b=>({x:Math.round(b.position.x),y:Math.round(b.position.y)});
-      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
+      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},setPiece:this.setPiece?{role:this.setPiece.role,kind:this.setPiece.kind}:null,hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
     }
   }
 
@@ -5721,6 +5812,7 @@ export default class GameScene extends Phaser.Scene {
     this._declutterLabels();
     this.confrontation=this.remoteState.confrontation;
     this._renderResultBanner(this.remoteState.confrontResult,this._hostTime(time));
+    this._renderSetPieceHint(this.remoteState.setPiece);
     this._paintHUD(this.remoteState.sp.b,(this.remoteState.maxSp?.b)||100,this.remoteState.stamina?.b,(this.remoteState.maxStamina?.b)||150);
     this._updatePossRing();
   }
@@ -5773,6 +5865,14 @@ export default class GameScene extends Phaser.Scene {
     const vars={...(v[1]||{})};
     for(const k of Object.keys(vars)) if(k.endsWith('_t')) vars[k]=tr(String(vars[k]));
     return tr(v[0],vars);
+  }
+  /** "Throw-in: pass the ball" while it's your set piece to take. */
+  _renderSetPieceHint(sp){
+    const el=document.getElementById('setpiece-hint'); if(!el) return;
+    const mine=!!sp&&sp.role===this.role&&!this.matchClock?.ended;
+    const text=mine?tr(sp.kind==='throw'?'Throw-in: tap a teammate to pass':'Kick-off: tap a teammate to pass'):'';
+    if(el.textContent!==text) el.textContent=text;
+    el.style.display=mine?'block':'none';
   }
   _renderResultBanner(result,now){
     const el=document.getElementById('confrontation-result');

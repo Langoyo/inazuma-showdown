@@ -35,6 +35,9 @@ export async function startMatch(page) {
   await page.click('#pitch-randomize-btn');
   await page.click('#confirm-squad-btn');
   await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
+  // The opening kick-off waits for its pass (see _startSetPiece); tests of
+  // open play skip it. The set-piece tests start their own.
+  await page.evaluate(() => { window.__scene.setPiece = null; });
 }
 
 /** The first on-screen (within the current viewport) outfield player on

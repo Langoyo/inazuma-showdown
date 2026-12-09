@@ -1,7 +1,6 @@
 // Interface strings: English text → French (see src/i18n/index.js).
 // Player, team and supertechnique names are never translated.
 export default {
-  "🤖 Solo (vs AI)": "🤖 Solo (contre l'IA)",
   "Got it": "Compris",
   "👤 Account": "👤 Compte",
   "Loading…": "Chargement…",
@@ -180,7 +179,6 @@ export default {
   "You are {name}": "Tu es {name}",
   "⚠ There are {n} other players in this match — close extra tabs, or check you both typed the right names.": "⚠ Il y a {n} autres joueurs dans ce match : ferme les onglets en trop, ou vérifiez que vous avez tapé les bons noms.",
   "waiting for {rival}": "en attente de {rival}",
-  "share code {code}": "partage le code {code}",
   "Not connected yet": "Pas encore connecté",
   "looking for your rival… {n}s": "recherche de ton rival… {n} s",
   "Connected · you're the host": "Connecté · tu es l'hôte",
@@ -368,4 +366,7 @@ export default {
   "Team kit": "Tenue",
   "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Choisis la tenue de ton équipe : celle à domicile ou à l'extérieur de n'importe quelle équipe, ou Automatique pour celle de l'équipe d'où viennent la plupart de tes titulaires. Pour une couleur unie, utilise le nuancier.",
   "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "Ce que porte un onze sur le terrain : le tien dans l'onglet Moi, celui de l'adversaire IA dans l'onglet Adversaire. En Automatique, c'est la tenue des jeux de l'équipe d'où viennent la plupart de ces titulaires. Tenues… permet de choisir la tenue domicile ou extérieur de n'importe quelle équipe, et le nuancier donne une tenue unie de cette couleur. L'aperçu montre un joueur de champ et le gardien. Si les deux équipes se ressemblent trop, l'adversaire passe à son autre tenue, ou à une couleur unie bien distincte. Un vrai adversaire connecté choisit toujours la sienne.",
+  "waiting for your rival": "en attente de ton adversaire",
+  "Throw-in: tap a teammate to pass": "Touche : touche un coéquipier pour passer",
+  "Kick-off: tap a teammate to pass": "Coup d'envoi : touche un coéquipier pour passer",
 };

@@ -203,14 +203,15 @@ export function rivalInRoom(room, myName) {
   return names[0] === me ? names[1] : names[1] === me ? names[0] : null;
 }
 
-/** Generates or reads a short room code from the URL (?room=XXXX). */
-export function getOrCreateRoomCode() {
-  const params = new URLSearchParams(window.location.search);
-  let code = params.get('room');
-  if (!code) {
-    code = Math.random().toString(36).slice(2, 7).toUpperCase();
-    params.set('room', code);
-    window.history.replaceState({}, '', `${window.location.pathname}?${params}`);
-  }
-  return code;
+/** No room at all: what the game holds until you pick Multiplayer (Solo,
+ *  tournaments and stories never go online). Same shape as connectToRoom's
+ *  result, alone and sending nothing. */
+export function offlineNet() {
+  const none = () => {};
+  return {
+    room: { leave: () => Promise.resolve() }, selfId: 'offline', offline: true,
+    isHost: () => true, hasPeer: () => false, peerCount: () => 0, ping: () => Promise.resolve(null), searchingFor: () => 0,
+    onPeerConnect: none, onPeerDisconnect: none, sendInput: none, onInput: none,
+    sendState: none, onState: none, sendSquad: none, onSquad: none,
+  };
 }

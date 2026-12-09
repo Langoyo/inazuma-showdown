@@ -257,11 +257,28 @@ test.describe('connection status line and squad receipts', () => {
   });
 });
 
-// Every page joins the room in its URL on load, so someone on a shared link
-// who picks Solo (or a tournament or story) is "in the room" too. None of
-// their game may leak into it, or the other player hosts or draws someone
-// else's match.
+// Only Multiplayer joins a room. Solo, tournaments and stories never go
+// online, and even if a network were somehow there, nothing of theirs may
+// leak into it.
 test.describe('only Multiplayer plays over the network', () => {
+  test('no room on load: nothing in the URL, no connection, no room tag; Multiplayer joins the pair room', async ({ page }) => {
+    await page.goto('/?room=OLD12');
+    await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
+    const r = await page.evaluate(() => ({ url: location.search, offline: !!window.__scene.net.offline, room: window.__scene.roomCode, tag: getComputedStyle(document.getElementById('room-ui')).display }));
+    expect(r).toEqual({ url: '', offline: true, room: null, tag: 'none' });
+    await page.click('#landing-play-btn');
+    await expect(page.locator('#mode-solo-btn')).toHaveText('🤖 Solo');
+    await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
+    await page.click('#mode-multi-start-btn');
+    const m = await page.evaluate(() => ({ url: location.search, offline: !!window.__scene.net.offline, room: window.__scene.roomCode, tag: document.getElementById('room-ui').style.display, label: document.getElementById('room-code').textContent }));
+    expect(m.url).toBe('');
+    expect(m.offline).toBe(false);
+    expect(m.room).toMatch(/^u:/);
+    expect(m.tag).toBe('block');
+    expect(m.label).toBe('vs Test Rival#0001');
+  });
+
   test('a Solo match with someone else in the room stays local: own host, AI opponent, nothing sent', async ({ page }) => {
     await waitForRosterLoaded(page); // picks Solo
     await page.evaluate(() => {
@@ -319,7 +336,13 @@ test.describe('only Multiplayer plays over the network', () => {
 // the rule was flipped, both hosts.
 test.describe('host is the lowest id in the room', () => {
   test('our own id is a real Trystero id, not undefined', async ({ page }) => {
-    await waitForRosterLoaded(page);
+    // Only Multiplayer joins a room, so start one.
+    await page.goto('/');
+    await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
+    await page.click('#landing-play-btn');
+    await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
+    await page.click('#mode-multi-start-btn');
     const id = await page.evaluate(() => window.__scene.net.selfId);
     expect(typeof id).toBe('string');
     expect(id).toHaveLength(20);

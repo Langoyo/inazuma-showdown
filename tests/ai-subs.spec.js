@@ -71,7 +71,7 @@ test.describe('AI substitutions', () => {
         const c = s.teamB.find((e) => e.slot !== 0);
         const cst = s.statsMapB.get(c.id);
         if (cst) cst.stamina = 1;
-        now += 8100; // past AI_SUB_CHECK_MS, so each of these is eligible
+        now += 16000; // past any level's check interval, so each of these is eligible
         s._aiConsiderSub(now);
       }
       return { before, afterFirst, afterImmediate, final: s.aiSubsUsed };
@@ -158,5 +158,60 @@ test.describe('on-pitch name follows a lineup change', () => {
 
     expect(result.after).not.toBe(result.before);
     expect(result.after).toBe(result.expected);
+  });
+
+  test('from Normal up, a player out of PT for all their techniques comes off too, even with legs left', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const go = (level) => {
+        s.aiLevel = level; s.aiSubsUsed = 0; s._aiSubCheckAt = 0; s._aiSubbedOff = new Set();
+        const e = s.teamB.find((x) => x.slot !== 0 && s._outOfTechniques({ ...s.statsMapB.get(x.id), sp: 0 }));
+        if (!e) return 'no technique user';
+        const id = e.id, st = s.statsMapB.get(id);
+        s.teamB.forEach((x) => { const t = s.statsMapB.get(x.id); if (t) { t.stamina = t.maxStamina; t.sp = t.maxSP; } });
+        st.sp = 0;
+        s._aiConsiderSub(s.time.now);
+        return s.teamB.some((x) => x.id === id) ? 'stayed' : 'subbed';
+      };
+      return { easy: go('easy'), normal: go('normal') };
+    });
+    expect(r).toEqual({ easy: 'stayed', normal: 'subbed' });
+  });
+
+  test('harder levels check more often, act earlier and bring on the best player; nobody taken off comes back', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const at = (level, ratio) => {
+        s.aiLevel = level; s.aiSubsUsed = 0; s._aiSubCheckAt = 0; s._aiSubbedOff = new Set();
+        s.teamB.forEach((x) => { const t = s.statsMapB.get(x.id); if (t) { t.stamina = t.maxStamina; t.sp = t.maxSP; } });
+        const e = s.teamB.find((x) => x.slot !== 0), id = e.id, st = s.statsMapB.get(id);
+        st.stamina = st.maxStamina * ratio;
+        s._aiConsiderSub(s.time.now);
+        return { subbed: !s.teamB.some((x) => x.id === id), next: s._aiSubCheckAt - s.time.now, id, slot: e.slot, inId: e.id };
+      };
+      // 35% stamina: tired enough for Hard (40%), not for Easy (20%).
+      const easy = at('easy', 0.35), hard = at('hard', 0.35);
+      // Expert at 10%: picks the strongest bench player for the position.
+      const ex = at('expert', 0.1);
+      const outPos = (window.__scene.rosterAll.find((p) => p.id === ex.id) || {}).position;
+      const pool = s.benchB.filter((id) => !s._aiSubbedOff.has(id)).map((id) => s.rosterAll.find((p) => p.id === id)).filter(Boolean);
+      pool.push(s.rosterAll.find((p) => p.id === ex.inId));
+      const same = pool.filter((p) => p.position === outPos);
+      const best = (same.length ? same : pool).reduce((a, b) => (s._playerRating(b) > s._playerRating(a) ? b : a));
+      // The one taken off is back on the bench but never picked again.
+      s._aiSubCheckAt = 0;
+      const e2 = s.teamB.find((x) => x.slot === ex.slot); const st2 = s.statsMapB.get(e2.id); st2.stamina = 1;
+      s._aiConsiderSub(s.time.now);
+      return { easy: easy.subbed, hard: hard.subbed, easyEvery: easy.next, expertEvery: ex.next, expertPick: s._playerRating(s.rosterAll.find((p) => p.id === ex.inId)), bestRating: s._playerRating(best), backOn: s.teamB.some((x) => x.id === ex.id) };
+    });
+    expect(r.easy).toBe(false);
+    expect(r.hard).toBe(true);
+    expect(r.expertEvery).toBeLessThan(r.easyEvery);
+    expect(r.expertPick).toBe(r.bestRating);
+    expect(r.backOn).toBe(false);
   });
 });
