@@ -4,6 +4,40 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The AI makes substitutions; kick-offs and throw-ins wait for a pass; a pass lined up in a duel
+- **AI substitutions by level** (`AI_LEVELS[level].sub`, `_aiConsiderSub`).
+  - **When it acts:** a player is a candidate when they're tired (stamina
+    under the level's threshold) or, from Normal up, out of PT for every
+    technique they have. The most worn-out goes first.
+  - **How it scales:**
+
+    | Level  | Checks every | Acts below | Out-of-PT subs | Pick |
+    |--------|--------------|------------|----------------|------|
+    | Easy   | 15 s         | 20%        | no             | first on the bench |
+    | Normal | 9 s          | 30%        | yes            | same position |
+    | Hard   | 6 s          | 40%        | yes            | best for the position |
+    | Expert | 4 s          | 45%        | yes            | best for the position |
+
+  - Still at most 3 subs, never the keeper, and nobody it took off comes
+    back on.
+- **Kick-offs and throw-ins** (`_startSetPiece`, `_setPieceTick`).
+  - Play and the clock stand still until the taker passes; they can't run
+    with the ball or shoot.
+  - A hint shows on the taker's screen: "Throw-in: tap a teammate to pass".
+  - Runs you draw meanwhile start with the pass.
+  - The AI takes its own after a beat. If a human doesn't pass within 12 s,
+    the ball goes to the nearest teammate, so an online match can't stall.
+  - The state carries `setPiece`, so the guest sees its hint too. Pauses
+    shift its timers.
+- **A pass lined up during a duel** (`queuedPass`, `_resolveQueuedPass`).
+  - In a duel of yours, a tap lines up the next pass, drawn as a dashed
+    line and a pulsing ring.
+  - Win the duel and it's played at once; lose it and it's dropped.
+  - Runs drawn during the duel stay either way, as before.
+- Tests: `ai-subs.spec.js` (out of PT, by level, no comebacks) and
+  `set-pieces.spec.js` (new). The test helper `startMatch` skips the opening
+  kick-off so open-play tests start in open play.
+
 ## No more room codes; "Solo" without "(vs AI)"
 - **Rooms only for Multiplayer.** Since multiplayer works by name, the game
   no longer joins a random room on load.

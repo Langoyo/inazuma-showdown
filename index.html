@@ -737,6 +737,11 @@
 
     #confirm-squad-btn { padding: 10px 24px; font-size: 14px; }
     #squad-status { font-size: 13px; opacity: 0.9; }
+    #setpiece-hint {
+      position: fixed; left: 50%; transform: translateX(-50%); bottom: 150px; z-index: 31;
+      background: rgba(20,20,43,0.9); border: 3px solid var(--gold); color: var(--white);
+      padding: 6px 12px; font-size: 12px; pointer-events: none; white-space: nowrap;
+    }
     #pause-wait-banner {
       position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 29;
       max-width: calc(100vw - 32px); padding: 8px 14px; font-size: 12px; text-align: center;
@@ -763,6 +768,8 @@
 </head>
 <body>
   <!-- Online only: who you're playing ("vs Name#1234"). -->
+  <!-- Your kick-off or throw-in: play waits until you pass. -->
+  <div id="setpiece-hint" style="display:none"></div>
   <div id="room-ui" style="display:none"><span id="room-code">-</span></div>
   <div id="scoreboard">
     <div class="score-row">
