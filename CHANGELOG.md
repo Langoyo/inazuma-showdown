@@ -12,7 +12,9 @@ and how to run it, see [`README.md`](./README.md).
   too, where they lined up a pass after the duel.
 - **▾ on the duel panel** folds its choices away to see the pitch, draw
   runs and line up the next pass; ▴ brings them back. Each new duel opens
-  unfolded.
+  unfolded. **In your duel, the pitch only takes taps while the choices are
+  folded:** open, every touch is for picking a technique, so a technique
+  press can never also line up a pass.
 - Tests: `set-pieces.spec.js` (real clicks on the panel). The squad
   editor's colour-preview test now expects the worn kit's shirt (it only
   passed when the random XI's team had no known kit).

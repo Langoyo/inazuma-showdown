@@ -4030,6 +4030,10 @@ export default class GameScene extends Phaser.Scene {
     // is that button's, not a tap on the pitch: it must not also pass.
     const tgt=pointer?.event?.target;
     if(tgt&&this.game?.canvas&&tgt!==this.game.canvas) return;
+    // In a duel of yours the pitch only takes taps (runs, the next pass)
+    // once the choices are folded away with ▾ — open, every touch is for
+    // picking a technique.
+    if(this._myDuel()&&!document.getElementById('confrontation-ui')?.classList.contains('collapsed')){ this.drawing=false; this.gestureStart=null; return; }
     const w=this._toWorld(pointer.x,pointer.y);
     // A tap in the goal area shoots: play freezes in the strike stage (see
     // _startShot), where further goal taps move the aim before the shot is

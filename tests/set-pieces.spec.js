@@ -74,6 +74,7 @@ test.describe('a pass lined up during a duel', () => {
   const tap = () => {
     // A tap (down and up, no drag) somewhere on screen.
     const s = window.__scene;
+    document.getElementById('confrontation-ui').classList.add('collapsed'); // taps count only with the choices folded away
     s._pointerDown({ x: 200, y: 300 }); s._pointerUp();
     return { queued: s.queuedPass, pending: s.pendingPass };
   };
@@ -130,8 +131,13 @@ test.describe('the duel panel', () => {
     const r = await page.evaluate(() => ({ queued: window.__scene.queuedPass }));
     expect(r.queued).toBeNull();
     // A tap on the pitch itself still lines one up.
+    // With the choices showing, a tap on the pitch does nothing either…
     const box = await page.locator('#game-container canvas').boundingBox();
-    await page.evaluate(() => { const s = window.__scene; s.confrontation.deadline = s.time.now + 60000; s.confrontation.attackerChoice = null; });
+    await page.evaluate(() => { const s = window.__scene; s.confrontation.deadline = s.time.now + 60000; s.confrontation.attackerChoice = null; s.pendingChoice = null; });
+    await page.mouse.click(box.x + 60, box.y + 200);
+    expect(await page.evaluate(() => window.__scene.queuedPass)).toBeNull();
+    // …folded away, it lines up the pass.
+    await page.click('#conf-collapse');
     await page.mouse.click(box.x + 60, box.y + 200);
     expect(await page.evaluate(() => !!window.__scene.queuedPass || window.__scene.confrontation === null)).toBe(true);
   });
