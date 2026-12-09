@@ -122,12 +122,12 @@ test.describe('team color selector', () => {
     await page.fill('#my-team-color', '#00ff00');
     await page.dispatchEvent('#my-team-color', 'input');
     await page.click('#squad-side-tabs [data-side="rival"]');
-    await expect(page.locator('#team-color-label')).toHaveText('Rival team color:');
+    await expect(page.locator('#team-color-label')).toHaveText('Rival team kit:');
     await expect(page.locator('#my-team-color-auto')).toBeChecked(); // the rival starts on Automatic
     await page.fill('#my-team-color', '#ff00ff');
     await page.dispatchEvent('#my-team-color', 'input');
     await page.click('#squad-side-tabs [data-side="me"]');
-    await expect(page.locator('#team-color-label')).toHaveText('Your team color:');
+    await expect(page.locator('#team-color-label')).toHaveText('Your team kit:');
     expect(await page.inputValue('#my-team-color')).toBe('#00ff00');
     await page.click('#confirm-squad-btn');
     await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
@@ -181,7 +181,8 @@ test.describe('team color selector', () => {
     const back = await page.evaluate(() => ({
       myTeamColor: window.__scene.myTeamColor,
       swatch: document.getElementById('my-team-color').value,
-      derived: window.__scene._css3(window.__scene._squadColor(window.__scene.squadSlots.filter(Boolean), 0x3399ff)),
+      // The shirt of the kit Automatic works out to (the preview's).
+      derived: (() => { const s = window.__scene, c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff); return s._css3(s._wearKit(c, 'home').field.shirt); })(),
     }));
     expect(back.myTeamColor).toBeNull();
     expect(back.swatch).toBe(back.derived);
@@ -192,12 +193,13 @@ test.describe('team color selector', () => {
     expect(await page.evaluate(() => window.__scene.myTeamColor)).toBe(back.derived);
   });
 
-  test('leaving it untouched still falls back to the auto-derived squad color', async ({ page }) => {
+  test("leaving it untouched wears the main team's kit (or its colour when that team's kit isn't known)", async ({ page }) => {
     await waitForRosterLoaded(page);
     await page.click('#pitch-randomize-btn');
-    const expectedColor = await page.evaluate(() => {
+    const expected = await page.evaluate(() => {
       const s = window.__scene;
-      return s._css3(s._squadColor(s.squadSlots.filter(Boolean), 0x3399ff));
+      const c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff);
+      return c.kits ? [s._css3(c.kits.home.shirt), s._css3(c.kits.away.shirt)] : [s._css3(c.plain)];
     });
     await page.click('#confirm-squad-btn');
     await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
@@ -206,7 +208,7 @@ test.describe('team color selector', () => {
       const s = window.__scene;
       return { role: s.role, teamColor: s._css3(s.role === 'A' ? s.teamColorA : s.teamColorB) };
     });
-    expect(info.teamColor).toBe(expectedColor);
+    expect(expected).toContain(info.teamColor);
   });
 });
 
@@ -263,6 +265,54 @@ test.describe('position-relevant stats on a search-list card', () => {
 });
 
 test.describe('player list pagination', () => {
+  // 30 players a page; only the cards scroll, so the page buttons stay in
+  // view at the bottom, with nothing spilling sideways and no names cut off.
+  const fits = (page) => page.evaluate(() => {
+    const d = document.getElementById('squad-players-view'), list = document.getElementById('squad-pick-list');
+    const inDrawer = getComputedStyle(d).position === 'fixed';
+    const sc = inDrawer ? d : document.getElementById('squad-editor-panel');
+    const bottom = inDrawer ? d.getBoundingClientRect().bottom : document.getElementById('confirm-bar').getBoundingClientRect().top;
+    const names = [...document.querySelectorAll('#squad-pick-list .pick-name')];
+    return {
+      cards: names.length,
+      pagerInView: document.getElementById('pick-pager').getBoundingClientRect().bottom <= bottom + 0.5,
+      drawerScrolls: inDrawer && d.scrollHeight > d.clientHeight + 2,
+      listScrolls: list.scrollHeight > list.clientHeight + 2,
+      sideways: sc.scrollWidth > sc.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth,
+      cut: names.filter((n) => n.scrollWidth > n.clientWidth + 1).length,
+    };
+  });
+  for (const [w, h] of [[390, 800], [360, 640], [420, 900], [800, 400]]) {
+    test(`the phone drawer shows 30 players, scrolls only the cards and keeps the page buttons in view (${w}×${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await waitForRosterLoaded(page);
+      await page.click('button[data-view="players"]');
+      await page.waitForTimeout(400);
+      const r = await fits(page);
+      expect(r).toMatchObject({ cards: 30, listScrolls: true, pagerInView: true, drawerScrolls: false, sideways: false, cut: 0 });
+      // Scrolled to the end of the cards, the buttons haven't moved.
+      const before = await page.locator('#pick-pager').boundingBox();
+      await page.evaluate(() => { const l = document.getElementById('squad-pick-list'); l.scrollTop = l.scrollHeight; });
+      expect(await page.locator('#pick-pager').boundingBox()).toEqual(before);
+      // A new page starts back at the top of the cards.
+      await page.click('#pick-next-btn');
+      expect(await page.evaluate(() => document.getElementById('squad-pick-list').scrollTop)).toBe(0);
+    });
+  }
+  test('on a wide screen the cards scroll in a list that ends above the confirm bar, taller in a taller window', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await waitForRosterLoaded(page);
+    await page.waitForTimeout(400);
+    const small = await fits(page);
+    expect(small).toMatchObject({ cards: 30, pagerInView: true, sideways: false, listScrolls: true });
+    const h1 = await page.evaluate(() => document.getElementById('squad-pick-list').clientHeight);
+    await page.setViewportSize({ width: 1280, height: 1100 });
+    await page.waitForTimeout(500);
+    const tall = await fits(page);
+    expect(tall).toMatchObject({ cards: 30, pagerInView: true });
+    expect(await page.evaluate(() => document.getElementById('squad-pick-list').clientHeight)).toBeGreaterThan(h1);
+  });
+
   test('pages through results and resets to page 1 on a new search', async ({ page }) => {
     await waitForRosterLoaded(page);
     // Below 900px, Browse Players is a drawer that starts closed (see
@@ -489,7 +539,7 @@ test.describe('collapsible Formation / Browse Players sections', () => {
     await expect(page.locator('#squad-editor')).not.toHaveClass(/hidden-section/);
   });
 
-  test('tapping outside the drawer closes it, but tapping the pitch/bench beside it does not', async ({ page }) => {
+  test('tapping anywhere outside the drawer closes it, except a pitch/bench spot', async ({ page }) => {
     await waitForRosterLoaded(page);
     await page.click('button[data-view="players"]');
     await page.waitForTimeout(100);
@@ -500,17 +550,23 @@ test.describe('collapsible Formation / Browse Players sections', () => {
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
 
-    // Nor is a tap on the pitch/bench sliver still visible beside it —
-    // that's meant to stay usable (arm a bench spot, then pick from the
-    // still-open drawer), not dismiss the drawer out from under it. The
-    // bench-slots test above already exercises this exact combo end to
-    // end; this just checks the drawer itself doesn't close mid-way.
+    // A pitch/bench spot in the sliver beside it is how you pick which spot
+    // to fill from the open list, so it stays open (the bench-slots test
+    // exercises that combo end to end).
     await page.locator('#bench-strip .bench-pin.empty').first().click();
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
 
-    // A tap genuinely outside both (the panel's top-left corner, above and
-    // left of the pitch, which the drawer doesn't reach) does close it.
+    // The pitch around the spots is "outside": it closes.
+    const pitch = await page.locator('#formation-pitch').boundingBox();
+    await page.mouse.click(pitch.x + 6, pitch.y + pitch.height / 2);
+    await page.waitForTimeout(100);
+    await expect(page.locator('#squad-players-view')).toHaveClass(/hidden-section/);
+
+    // So does the rest of the screen.
+    await page.click('button[data-view="players"]');
+    await page.waitForTimeout(100);
+    await expect(page.locator('#squad-players-view')).not.toHaveClass(/hidden-section/);
     await page.mouse.click(10, 10);
     await page.waitForTimeout(100);
     await expect(page.locator('#squad-players-view')).toHaveClass(/hidden-section/);

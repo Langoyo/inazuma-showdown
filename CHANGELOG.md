@@ -4,6 +4,249 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The Teams panel is a drawer from the right
+- Fix: picking another team now renames the squad too (it used to keep
+  the first team's name). A name you typed yourself is never replaced.
+- The Teams panel (and the emblem and Kits pickers that share it) slides
+  in from the right, like Browse Players on a phone.
+  - It stops right above the confirm bar, measured when it opens because
+    the bar's height varies.
+  - It leaves the left of the screen showing; tap there to close it.
+  - Only the tiles scroll; the title, search and hint stay put.
+- Tests: `kits.spec.js` (phone and wide screen).
+
+## Browse Players: 30 a page again, only the cards scroll
+- Pages hold 30 players again, instead of only as many as fit on screen.
+- The page buttons stay in view; only the player cards scroll.
+  - **On a phone:** the drawer is a column. Filters are on top, Prev/Next
+    are pinned at the bottom, and the list scrolls in between.
+  - **On a wide screen:** the list's height ends above the confirm bar
+    (`_fitPickList`), refitted when the window or filters change size.
+  - A new page starts at the top of the list.
+- On a wide screen, Browse Players and the Teams tab share the space above
+  the players column, so Browse Players isn't squashed.
+- Tests: `squad-editor.spec.js` pagination, rewritten for this. The
+  camera tests now target the game's canvas, since the kit preview is a
+  canvas too.
+
+## Pick your kit, with a preview
+- **The colour row is now a kit row.** It shows a preview (an outfield
+  player and the keeper, drawn from the match's own sprite layers) and what
+  it is, e.g. "Raimon · Home (Automatic)". There are three ways to choose:
+  - **Automatic:** the games' kit of the team most of the XI comes from, as
+    before.
+  - **Kits…:** a panel with every team's home and away kit (GO-era kits
+    too), each tile with its own preview.
+  - **The colour swatch:** a plain kit in that colour.
+- A kit and a plain colour replace each other; ticking Automatic clears
+  both. The swatch shows the kit's shirt while a kit is picked. It works on
+  the Rival tab too.
+- The kit travels with the squad (`payload.kit`), so an online opponent sees
+  it too. If both sides pick alike, the rival switches to its other kit, or
+  else to a plain colour that stands apart.
+- Tests: `kits.spec.js` (the panel, picking and undoing, the clash switch).
+
+## Pick the field; eight-way players; emblem-only scoreboard
+- **A Field menu** in the squad editor (`src/data/fields.js`). The choice is
+  remembered in the browser and travels with the squad. Online, the host's
+  pick is used on both screens; tournaments and story matches use the one in
+  your squad. Squads saved before this play on the classic pitch.
+  - **Four stadiums from the 3D models** (Raimon Junior High, Royal Academy,
+    Zeus Stadium, Shopping District) in `public/fields/`.
+    - Each is rendered top-down with flat, unlit textures and nearest-pixel
+      filtering. The crop runs touchline to touchline and goal line to goal
+      line, plus the game's run-off.
+    - All four models share one field layout (touchlines at x ±67.8, goal
+      lines at z ±104.8). Their own goals are hidden; the game draws its
+      own, so the goals are the same size on every field.
+    - Lines are thickened to 2px so they stay visible zoomed out on a phone.
+    - Their penalty box is real-sized (59% × 15.5% of the field), and fouls
+      are judged against that painted box on these fields.
+  - **Three drawn pitches** (`PITCH_THEMES` in `src/gfx/pixelArt.js`):
+    Alius Academy's Genesis field, Fuji Forest and Umbrella Junior High.
+    - They're in the game's own layout, coloured from the pitches on the DS
+      games' 2D maps.
+    - Those pitches are only 60–140px across, too small to scale up.
+  - Swapping the field happens at kick-off. A stadium image loads on demand,
+    and the classic pitch stays if it fails to load.
+- **Players face eight ways**, as in the games: down, down-right, right,
+  up-right, up, and the left-hand ones mirrored. A running player faces
+  where they run; a standing one faces the ball.
+- **The scoreboard shows only the emblem** of a team that has one; the name
+  is its tooltip. Teams without an emblem still show the name.
+- Tests: `fields.spec.js`, `pixel-art.spec.js` (eight directions; the
+  running check now notes each frame, so a slow machine can't catch a
+  stood-still frame in between), `kits.spec.js`.
+
+## Players drawn more like the DS games
+- **The new footballer sprite** (`src/gfx/pixelArt.js`, 12×17 at the same
+  scale, so about the same size on the pitch) follows the original games'
+  players:
+  - a big head, about half the height;
+  - a 3/4 face with two dark eyes, a mouth and cheek shading;
+  - a short body with sleeves and hands;
+  - dark outlines and two-tone shading on the skin, kit and boots.
+- **Three haircuts** (spiky, long, short), each with its own outline and a
+  highlight, tinted with the player's own hair colour as before. Which one
+  a player gets comes from their id, so it's the same every match and a
+  team isn't eleven copies of one cut.
+- The kit layers (shirt, sleeves, shorts, socks) keep working the same way
+  on the new body. Keepers still get gloves.
+- Tests: `pixel-art.spec.js` (the haircuts, steady per player).
+
+## Real team kits, team emblems, a Teams picker, and a coloured PT/stamina indicator
+- **Team kits from the games.** Players now wear their team's actual kit:
+  shirt, sleeves, shorts and socks each in their own colour, and keepers in
+  their own goalkeeper kit.
+  - **How the sprite works:** it's split into separately tinted layers
+    (`src/gfx/pixelArt.js`: shirt, sleeves, shorts, socks).
+  - **Where the colours come from:** `src/data/kits.json` holds home, away
+    and both keeper kits for 95 teams. They were read off the Inazuma Eleven
+    Wiki's Victory Road uniform previews (the saved "List of uniforms"
+    page). Each figure is found against the background; the home shirt
+    colour comes from the kit's icon, and the away kit is read at the same
+    rows (same model, same pose).
+  - **Which kit a squad wears:** the kits of the team most of its starting
+    XI comes from. Side A wears home; side B wears home too, unless it would
+    look like A's, then away, or a contrasting plain kit if that's close as
+    well.
+  - **Fallbacks:** a colour picked by hand, or a team whose kits aren't
+    known, gives a plain kit in that colour, as before.
+- **Team emblems** (`public/emblems/`, `src/data/emblems.json`: 96 teams,
+  from the wiki's Victory Road emblem category).
+  - They show beside the team names on the scoreboard and in the full-time
+    report.
+  - A squad wears the emblem of its main team automatically. The new 🛡
+    button beside the team name lets you pick any emblem instead, or go back
+    to Automatic. The picked emblem travels with your squad, so your
+    opponent sees it too.
+- **🛡 Teams**, next to Formation and Browse Players: every team that can
+  field an XI, those with an emblem first, with a search box. Picking one
+  loads its best XI into your squad (or the rival's, on the Rival tab),
+  with its kit and emblem; an empty team name takes the team's.
+- **The PT and stamina indicator is coloured by level:** green when full
+  or nearly, orange from 60% down, red below 30%. Each value has a small
+  bar under it.
+- Tests: `kits.spec.js` (the Teams panel, home kit and switching to away
+  on a clash, a picked colour giving a plain kit, emblems on the
+  scoreboard and in the report, a picked emblem, the indicator's
+  colours); `pixel-art.spec.js` and `player-images.spec.js` now check the
+  four kit layers.
+
+## Browse Players fits the screen
+- **No scrolling to reach the page buttons.** A page used to be 30
+  players, so ◂ Prev / Next ▸ sat far below the screen. Each page now
+  holds as many players as fit (`_pickPageSize`), so the buttons are always
+  in view, with more pages to flip through instead. It re-fits when the
+  drawer opens, the filters fold, or the window is resized or rotated.
+- **Nothing spills sideways.** In the phone drawer, players are listed two
+  per row; the name gets a line of its own under the portrait, position and
+  rating, so it's never cut off. The filters are compact: search on its
+  own row, then two per row. On a short screen (a phone on its side) the
+  filters start folded.
+- **Tapping outside the drawer closes it**, including the pitch beside it.
+  Tapping a pitch or bench spot still keeps it open, since that's how you
+  pick which spot the list fills.
+- Tests: `squad-editor.spec.js` (the page fits with the buttons in view at
+  four phone sizes and on desktop, and grows with a taller window; the new
+  close rule).
+
+## Languages, and tournament/story progress in your account
+- **Five languages:** English, Spanish, French, German and Portuguese.
+  - The first visit picks the browser's language if it's one of them,
+    otherwise English.
+  - A 🌐 selector on the home screen changes it. Your choice is remembered
+    in the browser and, when you're signed in, in your account, so it
+    follows you to other devices.
+  - Changing it reloads the page. It's only offered on the home screen,
+    where there's nothing to lose.
+  - The interface is translated: menus, buttons, help texts, match
+    banners, the duel panel, the full-time report, account messages.
+    Player, team and supertechnique names stay as they are. Story texts
+    (run names and notes) also stay in English for now.
+  - How it works (`src/i18n/`): the English text is the key into each
+    language's dictionary, so anything not translated yet simply shows in
+    English. `index.html` is translated once at start-up. In-match banners
+    travel from host to guest as English templates with their values, and
+    each screen fills them in its own language.
+- **Tournament and story progress is saved in your account**, alongside
+  the profile.
+  - Every save or clear of a run is also sent to the account.
+  - On sign-in, the newer of the two copies (this browser's or the
+    account's) wins.
+  - Each run is stored as JSON text, because Firestore can't hold the
+    nested arrays a bracket is made of.
+  - `firestore.rules` now allows `progress` and `settings` on your own
+    user document. **Deploy the rules again** (`npm run deploy:rules`), or
+    those saves are refused.
+- Tests: `i18n.spec.js` (browser language, fallback, the selector,
+  dictionary completeness, banners per screen); `accounts.spec.js`
+  (progress up and down with the newer copy winning, the language going
+  to and coming from the account).
+
+## Multiplayer: the guest's duel countdown, and pausing until both close
+- **The technique countdown now drains for both players.** Every deadline
+  in the match (a duel's 20s, the result banner, stuns) is stamped on the
+  host's clock, and each page's clock starts when it loaded. The guest
+  compared them with its own, so its bar sat empty (or full) by however far
+  apart the two pages were opened. The host now sends its clock with every
+  state, and the guest reads those deadlines on it (`_hostTime`). Stunned
+  players also grey out for the right length of time on the guest.
+- **The team panel pause lasts until both players close it.** Either
+  player opening it still opens it on both screens and pauses. Closing now
+  only closes yours, and the match resumes once both have. Meanwhile the
+  one who closed sees "⏸ Paused — waiting for *Rival* to close their team
+  panel". Solo vs AI resumes as soon as you close (the AI has no panel), and
+  so does a match whose rival drops out with theirs open.
+- Tests: `networking.spec.js` (a guest whose clock is ten minutes behind
+  still sees half its countdown left and the right stuns; the host stays
+  paused until both have closed, in either order; what the guest shows for
+  each combination).
+
+## Accounts, names instead of room codes, a Ko-fi link
+- **Accounts (Firebase, optional).** Sign in with Google or email and pick
+  a username. Your saved squads, career record and trophies are then kept
+  in your account and follow you to any device.
+  - The first time you sign in, this browser's profile is moved into the
+    account. After that, signing in loads the account's profile.
+  - Every change to the profile is saved to both this browser and the
+    account. Before the reload that ends a match, the page waits briefly
+    for the account save.
+  - Only the profile is stored in Firebase. Multiplayer still runs peer to
+    peer, exactly as before.
+  - Without Firebase settings (`.env.local`, see `.env.example`), accounts
+    are unavailable and everything works as before.
+  - `firestore.rules` lets each player read and write only their own
+    profile, and a name+number can only be claimed once.
+  - Deploy from your PC with `npm run deploy` (Firebase Hosting + rules).
+    Netlify previews stay; see the README.
+- **Everyone is `Name#1234`, Discord style.** The number tells apart
+  players with the same name.
+  - Guests get a name made from supertechnique words (the first word of
+    one technique and the last of another, e.g. "Spider Veil"), a random
+    number, and 🎲 to roll another name.
+  - On sign-up you keep your guest number if that name+number is free.
+- **Multiplayer by name instead of room codes.** Each player types the
+  other's name and number; the pair makes the room (`roomForPair`), so
+  both land in it whichever way round.
+  - The last rival you typed is filled in next time.
+  - Typing no number, or your own name, is caught before joining.
+- **The squad editor shows who you're playing:** "⏳ Waiting for Shadow
+  Fang#2211…" until they connect, then "👥 vs Shadow Fang#2211 —
+  connected", with "You are …" underneath.
+- **Ko-fi:** a "☕ Support the game on Ko-fi" link at the bottom of the
+  home and mode screens.
+- **Fix: Google sign-in "Illegal url for new iframe".** The auth domain
+  setting had been pasted with the rest of Firebase's snippet around it
+  (`https://….firebaseapp.com",  databaseURL: "…`). Settings are now cleaned
+  (quotes, commas, `https://`, trailing `/` dropped) with a console warning
+  naming the variable. Settings that still look wrong turn accounts off
+  rather than showing a sign-in that can't work.
+- Tests: `accounts.spec.js` (an in-memory stand-in for Firebase: first
+  sign-in upload, a taken name, the account profile on sign-in, saving,
+  sign-out, guest names, the footer); `mode-select.spec.js` (names, the
+  shared room, the banner); the multiplayer specs now type a rival's name.
+
 ## Stats panel is headed by the player's nickname
 - **Before:** pressing and holding a pin or card opened a stats panel
   titled with the player's full `name`, while every pin, card and in-match

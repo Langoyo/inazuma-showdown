@@ -183,6 +183,26 @@ export function connectToRoom(roomCode) {
   return { room, selfId, isHost, hasPeer, peerCount, ping, searchingFor, onPeerConnect, onPeerDisconnect, sendInput, onInput, sendState, onState, sendSquad, onSquad };
 }
 
+/** A player name as rooms compare it: trimmed, single spaces, lowercase. */
+export function normalizeName(name) {
+  return String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** The room two players meet in when each types the other's name: the same
+ *  string whichever side builds it, and whatever the capitals or spacing. */
+export function roomForPair(a, b) {
+  return 'u:' + [normalizeName(a), normalizeName(b)].sort().join('|');
+}
+
+/** The other player's name in a roomForPair room, or null for any other room. */
+export function rivalInRoom(room, myName) {
+  if (typeof room !== 'string' || !room.startsWith('u:')) return null;
+  const names = room.slice(2).split('|');
+  if (names.length !== 2) return null;
+  const me = normalizeName(myName);
+  return names[0] === me ? names[1] : names[1] === me ? names[0] : null;
+}
+
 /** Generates or reads a short room code from the URL (?room=XXXX). */
 export function getOrCreateRoomCode() {
   const params = new URLSearchParams(window.location.search);

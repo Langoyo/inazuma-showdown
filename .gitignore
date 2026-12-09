@@ -3,3 +3,8 @@ dist/
 .DS_Store
 test-results/
 playwright-report/
+.env.local
+.env.*.local
+.firebase/
+firebase-debug.log
+firestore-debug.log

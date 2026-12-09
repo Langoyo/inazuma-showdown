@@ -21,27 +21,27 @@ test.describe('pixel art', () => {
     await match(page);
     const r = await page.evaluate(() => {
       const s = window.__scene, t = s.textures;
-      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-kit', 'px-pl-hair', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
+      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-shirt', 'px-pl-sleeves', 'px-pl-shorts', 'px-pl-socks', 'px-pl-hair', 'px-pl-hair-1', 'px-pl-hair-2', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
       return {
         pixelArt: s.game.config.pixelArt === true && s.game.config.antialias === false,
         missing: keys.filter((k) => !t.exists(k)),
-        playerFrames: ['idle', 'run1', 'run2', 'run3'].every((f) => t.get('px-pl-base').has(f) && t.get('px-pl-kit').has(f) && t.get('px-pl-hair').has(f)),
+        playerFrames: ['d', 'dr', 'r', 'ur', 'u'].every((d) => ['idle', 'run1', 'run2', 'run3'].every((st) => { const f = `${d}_${st}`; return t.get('px-pl-base').has(f) && ['shirt', 'sleeves', 'shorts', 'socks'].every((k) => t.get(`px-pl-${k}`).has(f)) && ['px-pl-hair', 'px-pl-hair-1', 'px-pl-hair-2'].every((h) => t.get(h).has(f)); })),
         ballFrames: ['b0', 'b1', 'b2', 'b3'].every((f) => t.get('px-ball').has(f)),
       };
     });
     expect(r).toEqual({ pixelArt: true, missing: [], playerFrames: true, ballFrames: true });
   });
 
-  test('kits wear the team colour, keepers a darker shade with gloves on', async ({ page }) => {
+  test("kits wear the team's kit part by part, keepers their own kit with gloves on", async ({ page }) => {
     await match(page);
     const r = await page.evaluate(() => {
       const s = window.__scene;
-      const lum = (c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
       const outfield = s.teamA.filter((e) => e.id !== s.gkIdA && !s._isStunned(e.id, s.time.now));
       const gk = s.teamA.find((e) => e.id === s.gkIdA);
+      const wears = (e, k) => ['shirt', 'sleeves', 'shorts', 'socks'].every((part) => e.gfx.px.kit[part].tintTopLeft === k[part]);
       return {
-        outfield: outfield.every((e) => e.gfx.px.kit.tintTopLeft === s.teamColorA),
-        gkDarker: lum(gk.gfx.px.kit.tintTopLeft) < lum(s.teamColorA) || s.teamColorA === 0,
+        outfield: outfield.every((e) => wears(e, s.kitA.field)) && s.teamColorA === s.kitA.field.shirt,
+        gkDarker: wears(gk, s.kitA.gk),
         gkGloves: gk.gfx.px.base.texture.key === 'px-pl-keeper',
         othersNoGloves: outfield.every((e) => e.gfx.px.base.texture.key === 'px-pl-base'),
       };
@@ -94,7 +94,7 @@ test.describe('pixel art', () => {
     const r = await page.evaluate(() => {
       const s = window.__scene;
       return {
-        grey: s.teamB[4].gfx.px.kit.tintTopLeft === 0x8a8a8a,
+        grey: s.teamB[4].gfx.px.kit.shirt.tintTopLeft === 0x8a8a8a && s.teamB[4].gfx.px.kit.socks.tintTopLeft === 0x8a8a8a,
         ringsA: s.teamA.filter((e) => e.gfx.px.ring.visible).map((e) => e.id),
         ringsB: s.teamB.filter((e) => e.gfx.px.ring.visible).map((e) => e.id),
         activeA: s.activeIdA, activeB: s.activeIdB,
@@ -182,5 +182,46 @@ test.describe('pixel art', () => {
     await frames(page, 20, `s.matter.body.setPosition(s.ball,{x:s.ball.position.x+3,y:s.ball.position.y}); s._drawBall(s.ball.position.x,s.ball.position.y,0); window.__ballFrames.add(s.ballGfx.frame.name);`);
     const n = await page.evaluate(() => window.__ballFrames.size);
     expect(n).toBeGreaterThanOrEqual(3);
+  });
+  test('players get one of three haircuts, steady per player, in their own hair colour', async ({ page }) => {
+    await match(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const all = [...s.teamA, ...s.teamB];
+      const styles = new Set(all.map((e) => e.gfx.px.hair.texture.key));
+      // The same player always gets the same one.
+      const e = all[3], before = e.gfx.px.hair.texture.key;
+      s._applyHair(e);
+      return { styles: [...styles].sort(), same: e.gfx.px.hair.texture.key === before, h: s.textures.get('px-pl-base').get('d_idle').height };
+    });
+    expect(r.styles.length).toBeGreaterThan(1);
+    expect(r.styles.every((k) => /^px-pl-hair(-[12])?$/.test(k))).toBe(true);
+    expect(r.same).toBe(true);
+    expect(r.h).toBe(17);
+  });
+  test('players face eight ways: the way they run, mirrored for the left-hand ones; standing, towards the ball', async ({ page }) => {
+    await match(page);
+    const r = await page.evaluate(() => {
+      const v = (x, y) => { const o = window.__scene.constructor._view8(x, y); return `${o.dir}${o.flip ? '<' : ''}`; };
+      return [v(1, 0), v(1, 1), v(0, 1), v(-1, 1), v(-1, 0), v(-1, -1), v(0, -1), v(1, -1)];
+    });
+    expect(r).toEqual(['r', 'dr', 'd', 'dr<', 'r<', 'ur<', 'u', 'ur']);
+    await page.evaluate(() => window.__scene._setPaused(true));
+    // Run straight up the screen: the back view, not mirrored.
+    // (What it showed is noted on each step: a slow machine can draw a frame
+    // between the last step and a later read, and that one stands still.)
+    await frames(page, 20, `const e=s.teamA[6]; if(i>=8) (s.__seen=s.__seen||[]).push(e.gfx.px.dir+':'+e.gfx.px.base.frame.name); s.matter.body.setPosition(e.body,{x:e.body.position.x,y:e.body.position.y-4});`);
+    const seen = await page.evaluate(() => window.__scene.__seen);
+    expect(seen.every((k) => k.startsWith('u:'))).toBe(true);
+    expect(seen.some((k) => /^u:u_run/.test(k))).toBe(true);
+    // Standing: towards the ball.
+    await frames(page, 15, ``);
+    const still = await page.evaluate(() => {
+      const s = window.__scene, e = s.teamA[6], b = s._ballLast;
+      const o = s.constructor._view8(b.x - e.gfx.x, b.y - e.gfx.y);
+      return { dir: e.gfx.px.dir, want: o.dir, frame: e.gfx.px.frame };
+    });
+    expect(still.frame).toBe('idle');
+    expect(still.dir).toBe(still.want);
   });
 });

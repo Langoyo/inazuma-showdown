@@ -20,6 +20,7 @@
       --red: #ff4444;    --red-shadow: #b32e2e;
       --gold: #ffd966;   --gold-shadow: #c9a13a;
       --green: #7ed957;  --green-shadow: #4a9e2e;
+      --orange: #ffa23a;
       --grey: #8b98a1;   --grey-shadow: #5c666d;
     }
     /* nes.css (imported in main.js) ships its own global
@@ -87,24 +88,44 @@
     #scoreboard {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
       background: var(--panel); padding: 6px 18px; border: 3px solid #000; text-align: center;
+      /* Centred with left:50% its width would be capped at half the screen;
+         size it to its content instead (names, emblems, score). */
+      width: max-content; max-width: calc(100vw - 16px);
     }
-    #scoreboard .score-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    #scoreboard .score-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
     #scoreboard .team-name {
       font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis;
       white-space: nowrap; opacity: 0.9;
     }
     #scoreboard .team-name:empty { display: none; }
+    #scoreboard .team-name.has-emblem { display: none; }
     #scoreboard .team-name#score-name-a { text-align: right; }
     #scoreboard .team-name#score-name-b { text-align: left; }
-    #scoreboard .score { font-family: 'Jersey 10','Silkscreen',monospace; font-size: 26px; letter-spacing: 2px; }
-    @media (max-width: 480px) { #scoreboard .team-name { max-width: 56px; font-size: 10px; } }
+    #scoreboard .score { font-family: 'Jersey 10','Silkscreen',monospace; font-size: 26px; letter-spacing: 2px; white-space: nowrap; }
+    @media (max-width: 480px) {
+      #scoreboard { padding: 5px 10px; }
+      #scoreboard .score-row { gap: 5px; }
+      #scoreboard .team-name { max-width: 56px; font-size: 10px; }
+      .score-emblem { width: 30px; height: 23px; }
+    }
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
     #sp-bar-wrap {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
       background: var(--panel); padding: 7px 16px;
       font-size: 15px; font-weight: bold; border: 3px solid #000;
     }
-    #stamina-value.low { color: var(--red); }
+    /* PT and stamina, coloured by how much is left: green when full or
+       nearly, orange from about half, red when low (_paintHUD). */
+    #sp-bar-wrap { display: flex; gap: 14px; align-items: flex-start; }
+    .hud-stat { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; white-space: nowrap; }
+    .hud-meter { display: block; height: 5px; background: #000; border: 1px solid #000; }
+    .hud-meter i { display: block; height: 100%; width: 100%; transition: width .25s linear, background-color .25s; }
+    #sp-value.lvl-high, #stamina-value.lvl-high { color: var(--green); }
+    #sp-value.lvl-mid, #stamina-value.lvl-mid { color: var(--orange); }
+    #sp-value.lvl-low, #stamina-value.lvl-low { color: var(--red); }
+    .hud-meter i.lvl-high { background: var(--green); }
+    .hud-meter i.lvl-mid { background: var(--orange); }
+    .hud-meter i.lvl-low { background: var(--red); }
     #game-container { width: 100vw; height: 100vh; }
 
     /* ------------------------------------------------------------------ Confrontation */
@@ -223,6 +244,53 @@
     #wasd-w { grid-area: w; } #wasd-a { grid-area: a; }
     #wasd-s { grid-area: s; } #wasd-d { grid-area: d; }
     /* Player stat popup */
+    /* ---- team emblems: scoreboard, full-time report, editor, Teams panel */
+    .score-emblem { width: 34px; height: 26px; object-fit: contain; image-rendering: auto; flex: 0 0 auto; }
+    .ft-team img { width: 22px; height: 17px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
+    #squad-name-row { display: flex; gap: 6px; align-items: stretch; }
+    #squad-emblem-btn { flex: 0 0 auto; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 2px 6px; }
+    #squad-emblem-img { width: 30px; height: 23px; object-fit: contain; }
+    #kit-row { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; font-size: 12px; }
+    #kit-preview, .tile-kit-preview { image-rendering: pixelated; background: #2f8f47; border: 2px solid #000; }
+    #kit-preview { width: 81px; height: 51px; }
+    #kit-desc { flex: 1 1 90px; min-width: 0; opacity: 0.85; font-size: 11px; }
+    #my-team-color { width: 36px; height: 28px; padding: 0; border: 2px solid #000; background: none; cursor: pointer; }
+    #kit-row .kit-auto { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+    .team-tile .tile-kit-preview { width: 54px; height: 34px; }
+    /* A drawer from the right, like Browse Players on a phone: it stops
+       above the confirm bar, leaves the left of the screen showing (tap
+       there to close), and only the tiles scroll. */
+    #teams-panel {
+      position: fixed; top: 0; left: 0; right: 0; bottom: 70px; z-index: 46; background: rgba(0,0,0,0.35);
+      display: none; align-items: stretch; justify-content: flex-end; padding: 0;
+    }
+    #teams-panel .teams-card {
+      background: var(--panel); border: 0 solid #000; border-left-width: 3px; padding: 8px 10px;
+      width: 78%; max-width: 640px; height: 100%; box-sizing: border-box;
+      display: flex; flex-direction: column; gap: 8px;
+      box-shadow: -8px 0 20px rgba(0,0,0,.6); animation: teams-drawer-in .16s ease-out;
+    }
+    #teams-panel .teams-card > * { flex: none; }
+    #teams-panel #teams-grid { flex: 1 1 auto; align-content: start; }
+    @keyframes teams-drawer-in { from { transform: translateX(40px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #teams-panel .teams-card { animation: none; } }
+    .teams-head { display: flex; align-items: center; justify-content: space-between; }
+    .teams-head h2 { margin: 0; font-size: 14px; }
+    .teams-hint { font-size: 11px; opacity: 0.75; }
+    #teams-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+      overflow-y: auto; min-height: 0; padding-right: 2px;
+    }
+    .team-tile {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+      background: var(--panel-2); border: 2px solid transparent; cursor: pointer; font-size: 10px;
+      text-align: center; color: var(--white); line-height: 1.25; min-width: 0;
+    }
+    .team-tile:hover, .team-tile.selected { border-color: var(--gold); }
+    .team-tile .tile-emblem { width: 44px; height: 34px; object-fit: contain; }
+    .team-tile .tile-kit { width: 44px; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; border: 2px solid #000; }
+    .team-tile .tile-name { overflow-wrap: anywhere; }
+    .team-tile .tile-meta { opacity: 0.65; font-size: 9px; }
     #player-stat-panel {
       position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 35;
       background: var(--panel); border: 4px solid var(--blue);
@@ -301,7 +369,10 @@
          get different caps rather than one shared column width. Matched
          here so each tab still lines up above its own column below. */
       #squad-view-tabs .section-toggle:first-child { flex: 0 0 380px; }
-      #squad-view-tabs .section-toggle:last-child { flex: 0 0 640px; }
+      /* Browse Players and Teams share the 640px above the players column. */
+      #squad-view-tabs { justify-content: center; }
+      #squad-view-tabs .section-toggle[data-view="players"] { flex: 0 0 calc(640px - 20px - 170px); }
+      #squad-view-tabs #teams-tab-btn { flex: 0 0 170px; }
       #squad-columns { flex-direction: row; align-items: flex-start; justify-content: center; gap: 20px; max-width: 1100px; }
       .squad-column { width: auto; }
       .squad-column + .squad-column { margin-top: 0; }
@@ -343,7 +414,10 @@
            overflowing well past the viewport's actual right edge.
            Needs explicit `width: auto` so left+right are what compute it. */
         width: auto;
-        z-index: 33; margin: 0; max-width: none; overflow-y: auto;
+        z-index: 33; margin: 0; max-width: none;
+        /* A column: filters on top, the page buttons pinned at the bottom,
+           and only the player cards in between scroll. */
+        display: flex; flex-direction: column; overflow: hidden;
         box-shadow: -8px 0 20px rgba(0,0,0,.6);
         border-width: 0 0 0 3px;
       }
@@ -359,6 +433,37 @@
        or the cascade falls back to source order and picks the wrong one. */
     @media (max-width: 899px) {
       #squad-players-drawer-close { display: block; }
+    }
+    /* Inside the narrow drawer: two players per row with room for their
+       names, and compact filters, so nothing is squeezed or spills sideways.
+       The list takes the height left and scrolls; the page buttons stay put. */
+    @media (max-width: 899px) {
+      #squad-players-view.drawer-open { overflow-x: hidden; padding: 8px 10px; }
+      #squad-players-view.drawer-open > * { flex: none; }
+      #squad-players-view.drawer-open #squad-players-drawer-close { align-self: flex-end; }
+      #squad-players-view.drawer-open #squad-pick-list {
+        grid-template-columns: 1fr 1fr; max-width: none; gap: 6px;
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; align-content: start;
+      }
+      /* Two narrow columns: the name gets a line of its own under the
+         portrait, position and rating, and may wrap, so it's never cut. */
+      #squad-players-view.drawer-open .pick-card { padding: 4px 5px; min-width: 0; }
+      #squad-players-view.drawer-open .pick-card > div:first-child { flex-wrap: wrap; row-gap: 2px; }
+      #squad-players-view.drawer-open .pick-card .pick-name {
+        order: 3; flex: 1 1 100%; white-space: normal; overflow-wrap: anywhere; font-size: 12px; line-height: 1.25;
+      }
+      #squad-players-view.drawer-open .pick-card > div + div { overflow-wrap: anywhere; }
+      /* Search on its own row, then two filters per row, all short. */
+      #squad-players-view.drawer-open #squad-search-row { max-width: none; gap: 6px; }
+      #squad-players-view.drawer-open #squad-search-row .filter-field,
+      #squad-players-view.drawer-open #squad-sort-select { flex: 1 1 calc(50% - 3px); min-width: 0; }
+      #squad-players-view.drawer-open #squad-search-row .filter-field:first-child { flex-basis: 100%; }
+      #squad-players-view.drawer-open #squad-search-row input,
+      #squad-players-view.drawer-open #squad-search-row select { padding: 3px 6px; font-size: 12px; border-width: 3px; }
+      #squad-players-view.drawer-open .filter-reset-btn { width: 22px; font-size: 10px; }
+      #squad-players-view.drawer-open #squad-whole-team-btn { flex: 1 1 100%; font-size: 11px; padding: 2px 6px; }
+      #squad-players-view.drawer-open #squad-filters-toggle { max-width: none; margin-bottom: 6px; width: auto; align-self: stretch; }
+      #squad-players-view.drawer-open #pick-pager { margin-top: 6px !important; }
     }
     #pick-scope {
       display: none; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -393,6 +498,36 @@
     .profile-file-row { display: flex; gap: 8px; flex-wrap: wrap; }
     .profile-empty { font-size: 11px; opacity: 0.6; }
     #profile-status { font-size: 11px; color: var(--green); min-height: 14px; }
+    #profile-account-line { font-size: 11px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+
+    /* ---- account panel (src/account/account.js) */
+    #account-modal {
+      position: fixed; inset: 0; z-index: 45; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    #account-modal .account-card {
+      background: var(--panel); border: 4px solid #000; padding: 18px; position: relative;
+      width: 100%; max-width: 360px; max-height: 90vh; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px; font-size: 12px;
+    }
+    #account-modal h2 { margin: 0; font-size: 14px; text-align: left; }
+    #account-modal input { width: 100%; box-sizing: border-box; }
+    #account-modal .account-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #account-modal .account-row > .nes-btn:not(.is-compact) { flex: 1 1 auto; }
+    #account-modal .account-or { text-align: center; opacity: 0.7; font-size: 11px; }
+    #account-modal .account-hint { font-size: 11px; opacity: 0.75; line-height: 1.5; margin: 0; }
+    #account-close { position: absolute; top: 8px; right: 8px; }
+    #account-reset-btn { background: none; border: none; color: var(--white); text-decoration: underline; font-size: 11px; cursor: pointer; padding: 0; align-self: flex-start; }
+    #account-msg { font-size: 11px; color: var(--green); min-height: 14px; line-height: 1.5; }
+    #account-msg.is-error { color: var(--red); }
+    .account-open-btn.landing-corner { position: absolute; top: 10px; left: 10px; }
+    .landing-lang { position: absolute; top: 12px; right: 64px; display: flex; align-items: center; gap: 4px; font-size: 14px; }
+    .landing-lang select { font-size: 12px; padding: 4px 6px; }
+
+    /* ---- support footer */
+    .kofi-footer { margin-top: 28px; font-size: 11px; text-align: center; }
+    .kofi-footer a { color: var(--white); opacity: 0.85; }
+    .kofi-footer a:hover { opacity: 1; }
     #profile-status.is-error { color: var(--red); }
 
     /* ---- topological squad editor */
@@ -486,6 +621,9 @@
     #squad-pick-list {
       display: grid; grid-template-columns: repeat(auto-fill, minmax(126px,1fr));
       gap: 8px; width: 100%; max-width: 500px; padding-bottom: 4px;
+      /* On a wide screen its height is set by _fitPickList; the cards
+         scroll inside it, the page buttons below stay in view. */
+      overflow-y: auto; overscroll-behavior: contain; align-content: start;
     }
     .pick-card {
       background: var(--panel); border: 2px solid transparent;
@@ -599,6 +737,17 @@
 
     #confirm-squad-btn { padding: 10px 24px; font-size: 14px; }
     #squad-status { font-size: 13px; opacity: 0.9; }
+    #pause-wait-banner {
+      position: fixed; top: 52px; left: 50%; transform: translateX(-50%); z-index: 29;
+      max-width: calc(100vw - 32px); padding: 8px 14px; font-size: 12px; text-align: center;
+      background: var(--panel); border: 3px solid #000;
+    }
+    #mp-rival-banner {
+      font-size: 13px; padding: 6px 12px; margin: 4px 0 2px; border: 3px solid #000;
+      background: var(--panel-2); text-align: center; max-width: 100%; overflow-wrap: anywhere;
+    }
+    #mp-rival-banner.is-connected { background: var(--green); color: #000; }
+    #mp-rival-banner .mp-me { opacity: 0.75; font-size: 11px; display: block; }
 
     /* ---- avatar util */
     .av { display: inline-flex; align-items: center; justify-content: center; font-weight: bold; color: rgba(0,0,0,0.8); }
@@ -617,7 +766,9 @@
   <div id="scoreboard">
     <div class="score-row">
       <span class="team-name" id="score-name-a"></span>
+      <img class="score-emblem" id="score-emblem-a" alt="" hidden />
       <div class="score">0 - 0</div>
+      <img class="score-emblem" id="score-emblem-b" alt="" hidden />
       <span class="team-name" id="score-name-b"></span>
     </div>
     <div class="clock" id="match-clock">1st half — 3:00</div>
@@ -632,8 +783,53 @@
       <button id="info-modal-close" class="nes-btn is-primary" style="display:block;margin:0 auto;">Got it</button>
     </div>
   </div>
+  <!-- Account: sign in / guest name. Sections show per state (data-when),
+       driven by src/account/account.js. -->
+  <div id="account-modal">
+    <div class="account-card">
+      <button id="account-close" class="nes-btn is-compact" type="button" title="Close">×</button>
+      <h2>👤 Account</h2>
+      <div data-when="loading">Loading…</div>
+      <div data-when="unavailable signedOut" class="account-row">
+        Playing as guest: <b><span id="account-guest-name"></span><span id="account-guest-tag" style="opacity:.7"></span></b>
+        <button id="account-reroll-btn" class="nes-btn is-compact" type="button" title="Another name">🎲</button>
+      </div>
+      <p data-when="unavailable" class="account-hint">Accounts aren't set up on this site yet, so your name, squads and record stay in this browser.</p>
+      <div data-when="signedOut" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="account-hint">An account keeps your name, saved squads and record on every device. The first time you sign in, this browser's profile is moved into it.</p>
+        <button id="account-google-btn" class="nes-btn is-primary" type="button">Continue with Google</button>
+        <div class="account-or">— or with email —</div>
+        <input id="account-email" type="email" class="pixel-select" placeholder="Email" autocomplete="email" />
+        <input id="account-password" type="password" class="pixel-select" placeholder="Password" autocomplete="current-password" />
+        <div class="account-row">
+          <button id="account-signin-btn" class="nes-btn is-success" type="button">Sign in</button>
+          <button id="account-signup-btn" class="nes-btn" type="button">Create account</button>
+        </div>
+        <button id="account-reset-btn" type="button">Forgot password?</button>
+      </div>
+      <div data-when="needsUsername" style="display:flex;flex-direction:column;gap:10px;">
+        <p class="account-hint">Pick your username — 3–16 letters, numbers or _. You also get a 4-digit number, like Mark#3128, so rivals can find you even if others share the name.</p>
+        <input id="account-username" type="text" class="pixel-select" maxlength="16" placeholder="Username" autocomplete="username" />
+        <div class="account-row">
+          <button id="account-username-btn" class="nes-btn is-primary" type="button">Save username</button>
+          <button id="account-username-signout-btn" class="nes-btn" type="button">Sign out</button>
+        </div>
+      </div>
+      <div data-when="signedIn" style="display:flex;flex-direction:column;gap:10px;">
+        <div>Signed in as <b id="account-username-label"></b></div>
+        <div id="account-email-label" class="account-hint"></div>
+        <p class="account-hint">Your squads and record are saved to your account.</p>
+        <button id="account-signout-btn" class="nes-btn" type="button">Sign out</button>
+      </div>
+      <div id="account-msg"></div>
+    </div>
+  </div>
+  <div id="pause-wait-banner" style="display:none;"></div>
   <div id="game-container"></div>
-  <div id="sp-bar-wrap">PT: <span id="sp-value">100/100</span> &nbsp;·&nbsp; STA: <span id="stamina-value">100%</span></div>
+  <div id="sp-bar-wrap">
+    <span class="hud-stat">PT: <span id="sp-value" class="lvl-high">100/100</span><span class="hud-meter"><i id="sp-meter" class="lvl-high"></i></span></span>
+    <span class="hud-stat">STA: <span id="stamina-value" class="lvl-high">100%</span><span class="hud-meter"><i id="stamina-meter" class="lvl-high"></i></span></span>
+  </div>
 
   <!-- Result banner (shown after every confrontation resolves) -->
   <div id="confrontation-result">
@@ -696,10 +892,16 @@
   <!-- ===================== LANDING ===================== -->
   <div id="landing-panel" class="panel-overlay" style="display:flex;justify-content:center;text-align:center;">
     <button id="sfx-toggle-btn" class="nes-btn is-compact" style="position:absolute;top:10px;right:10px;" title="Toggle sound effects">🔊</button>
+    <!-- Interface language (src/i18n/); the names are each language's own, so not translated. -->
+    <label id="lang-picker" class="landing-lang" title="Language" data-no-i18n>🌐
+      <select id="lang-select" class="pixel-select" aria-label="Language"></select>
+    </label>
     <!-- Text placeholder for now — swap for an <img> once there's a real logo. -->
     <div id="landing-logo">🏆</div>
     <h1 id="landing-title" style="font-size:22px;line-height:1.5;margin-bottom:26px;">Inazuma Showdown</h1>
     <button id="landing-play-btn" class="nes-btn is-primary" style="font-size:16px;padding:12px 34px;">▶ Play</button>
+    <button class="nes-btn is-compact account-open-btn landing-corner" type="button">👤 Guest</button>
+    <footer class="kofi-footer"><a href="https://ko-fi.com/srcocotero" target="_blank" rel="noopener">☕ Support the game on Ko-fi</a></footer>
   </div>
 
   <!-- ===================== MODE SELECT ===================== -->
@@ -713,27 +915,32 @@
     </div>
     <div id="mode-multi-panel" style="display:none;max-width:380px;">
       <p style="font-size:11px;opacity:0.75;margin-bottom:14px;">
-        Share your code with the other player, or enter theirs below to join their room instead.
+        Tell your rival your name and number, and type theirs below — when you've both done it, you meet in the same match.
       </p>
       <div style="margin-bottom:16px;">
-        <div style="font-size:12px;margin-bottom:4px;">Your code:</div>
-        <div style="display:flex;gap:6px;justify-content:center;align-items:center;">
-          <span id="mode-own-code" style="font-family:'Jersey 10','Silkscreen',monospace;font-size:20px;letter-spacing:3px;background:var(--panel-2);border:3px solid #000;padding:6px 14px;">-</span>
-          <button id="mode-copy-code-btn" class="nes-btn is-compact" type="button">📋 Copy</button>
+        <div style="font-size:12px;margin-bottom:4px;">Your name:</div>
+        <div style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap;">
+          <span id="mode-own-name" style="font-family:'Jersey 10','Silkscreen',monospace;font-size:20px;background:var(--panel-2);border:3px solid #000;padding:6px 14px;">-</span>
+          <button id="mode-copy-name-btn" class="nes-btn is-compact" type="button">📋 Copy</button>
+          <button class="nes-btn is-compact account-open-btn" type="button">👤 Guest</button>
         </div>
       </div>
       <div style="margin-bottom:16px;">
-        <label style="font-size:12px;display:block;margin-bottom:4px;">Join a code:</label>
-        <input id="mode-join-input" class="pixel-select" style="text-transform:uppercase;width:140px;text-align:center;" maxlength="8" placeholder="e.g. AB12C">
+        <label for="mode-rival-input" style="font-size:12px;display:block;margin-bottom:4px;">Your rival's name:</label>
+        <input id="mode-rival-input" class="pixel-select" style="width:220px;text-align:center;" maxlength="24" placeholder="e.g. Crazy Tornado#3128" autocomplete="off">
+        <div id="mode-multi-error" style="font-size:11px;color:var(--red);min-height:14px;margin-top:6px;"></div>
       </div>
       <button id="mode-multi-start-btn" class="nes-btn is-primary">Continue ▶</button>
     </div>
+    <footer class="kofi-footer"><a href="https://ko-fi.com/srcocotero" target="_blank" rel="noopener">☕ Support the game on Ko-fi</a></footer>
   </div>
 
   <!-- ===================== SQUAD EDITOR (team select) ===================== -->
   <div id="squad-editor-panel" class="panel-overlay">
     <button id="squad-back-btn" class="nes-btn is-compact" type="button" style="align-self:flex-start;">← Menu</button>
 
+    <!-- Multiplayer only: who you're about to play, or that they haven't arrived yet. -->
+    <div id="mp-rival-banner" style="display:none;"></div>
     <h2 style="margin-bottom:10px;">Build your squad <span class="info-icon" data-info-title="Building your squad" data-info-body="Tap a player from the list, then tap a pitch or bench spot to place them there — works on an occupied spot too, and bumps whoever was there to the bench (or drops them if the bench is full). Tap two pitch/bench players to swap them instead. Press and hold any player to see their stats. Bench holds up to 5.">ⓘ</span></h2>
 
     <!-- Switch between editing your own squad and the rival's (solo vs AI only —
@@ -759,6 +966,7 @@
     <div id="squad-view-tabs">
       <button class="view-tab nes-btn is-warning section-toggle" data-view="formation">📋 Formation</button>
       <button class="view-tab nes-btn is-warning section-toggle" data-view="players">🔍 Browse Players</button>
+      <button id="teams-tab-btn" class="nes-btn is-warning section-toggle" type="button">🛡 Teams</button>
     </div>
     <div id="squad-columns">
     <div class="squad-column">
@@ -820,13 +1028,28 @@
            the current XI, and "Automatic" says that's where it came from.
            Touching the swatch is what turns it into a real override (see
            _syncTeamColorUI). -->
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
-        <label id="team-color-label" style="font-size:12px;" for="my-team-color">Your team color:</label>
-        <input type="color" id="my-team-color" value="#3399ff" style="width:36px;height:28px;padding:0;border:2px solid #000;background:none;cursor:pointer;">
-        <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
-          <input type="checkbox" id="my-team-color-auto" checked style="cursor:pointer;">Automatic
+      <!-- The kit: Automatic (the games' kit of the team most of the XI
+           comes from), any team's home or away kit from the Kits panel, or
+           a plain colour from the swatch. The preview shows an outfield
+           player and the keeper in whatever that works out to. -->
+      <div id="kit-row">
+        <label id="team-color-label" for="my-team-color">Your team kit:</label>
+        <canvas id="kit-preview" width="27" height="17" title="Kit preview"></canvas>
+        <span id="kit-desc"></span>
+        <button id="kit-pick-btn" class="nes-btn is-compact" type="button">Kits…</button>
+        <input type="color" id="my-team-color" value="#3399ff" title="Plain colour">
+        <label class="kit-auto">
+          <input type="checkbox" id="my-team-color-auto" checked>Automatic
         </label>
-        <span class="info-icon" data-info-title="Team colors" data-info-body="The kit color an XI plays in on the pitch — yours on the Me tab, the AI rival's on the Rival tab. Left on Automatic it follows whichever real team most of that starting XI belongs to, and the swatch shows you what that currently works out to — change the squad and it updates. Pick a color yourself and it overrides that until you tick Automatic again. If both sides end up too alike, the rival's is shifted so they can be told apart. A real connected opponent always picks their own color.">ⓘ</span>
+        <span class="info-icon" data-info-title="Team kit" data-info-body="What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.">ⓘ</span>
+      </div>
+
+      <!-- The pitch the match is played on. Online, the host's pick is used
+           for both players. -->
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+        <label style="font-size:12px;" for="field-select">Field:</label>
+        <select id="field-select" class="pixel-select" style="flex:1 1 auto;min-width:0;max-width:260px;"></select>
+        <span class="info-icon" data-info-title="Field" data-info-body="The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.">ⓘ</span>
       </div>
 
       <!-- The dice sits as a sibling overlay, not a child of #formation-pitch
@@ -858,6 +1081,7 @@
       <!-- Team name: shown on the scoreboard and used to name the squad when
            it's saved to the profile below. -->
       <div id="squad-name-row">
+        <button id="squad-emblem-btn" class="nes-btn is-compact" type="button" title="Team emblem"><img id="squad-emblem-img" alt="" hidden /><span id="squad-emblem-none">🛡</span></button>
         <input id="squad-team-name" type="text" class="pixel-select" placeholder="Team name (optional)" />
       </div>
 
@@ -868,7 +1092,8 @@
       <details id="profile-section">
         <summary>👤 Profile</summary>
         <div class="profile-body">
-          <div class="profile-hint">Saved in this browser. Download it to back it up or move it to another device; you can edit the file by hand and import it back.</div>
+          <div id="profile-account-line"><span id="profile-account-text"></span><button class="nes-btn is-compact account-open-btn" type="button">👤 Guest</button></div>
+          <div class="profile-hint">You can also download it as a file, edit it by hand and import it back.</div>
           <label class="profile-field">Your name
             <input id="profile-name" type="text" class="pixel-select" maxlength="24" placeholder="Player name" />
           </label>
@@ -991,6 +1216,19 @@
 
   <!-- Player stat panel (shown on tap in squad editor / sub panel) -->
   <div id="player-stat-panel"></div>
+  <!-- The game's teams with their emblems (src/data/kits.js): pick one to
+       load its squad and kit (mode "team"), or to wear its emblem ("emblem"). -->
+  <div id="teams-panel">
+    <div class="teams-card">
+      <div class="teams-head">
+        <h2 id="teams-title">🛡 Teams</h2>
+        <button id="teams-close" class="nes-btn is-compact" type="button" title="Close">×</button>
+      </div>
+      <input id="teams-search" type="text" class="pixel-select" placeholder="Search team..." />
+      <div id="teams-hint" class="teams-hint"></div>
+      <div id="teams-grid"></div>
+    </div>
+  </div>
 
   <!-- Confirmed by diagnostics (added here for exactly this): Trystero's
        rtcConfig option (src/network/network.js) never actually reaches a

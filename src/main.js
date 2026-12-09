@@ -3,6 +3,7 @@ import GameScene from './scenes/GameScene.js';
 // Base pixel-UI components (buttons, panels) for the HUD/menus — see
 // index.html for the retro theme layered on top of it.
 import 'nes.css/css/nes.min.css';
+import { translateStatic } from './i18n/index.js';
 
 // The logical field is 960×1520 — a big vertical pitch the camera scrolls
 // over. The canvas itself always fills the whole browser viewport (RESIZE
@@ -29,6 +30,10 @@ const config = {
   input: { activePointers: 2 },
   scene: [GameScene]
 };
+
+// The page's own text in the player's language, before the scene starts
+// adding its own (src/i18n/).
+translateStatic();
 
 const game = new Phaser.Game(config);
 

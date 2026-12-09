@@ -30,12 +30,14 @@ test.describe('team names on the scoreboard', () => {
     await expect(page.locator('#score-name-a')).toHaveText('Axel');
   });
 
-  test('with neither a team name nor a profile name it says "You"', async ({ page }) => {
+  test('with no name typed at all it shows your guest name (everyone has one now)', async ({ page }) => {
     await waitForRosterLoaded(page);
+    const guest = await page.evaluate(() => window.__scene.account.name());
+    expect(guest).toMatch(/^\S+ \S+$/);
     await page.click('#pitch-randomize-btn');
     await page.click('#confirm-squad-btn');
     await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
-    await expect(page.locator('#score-name-a')).toHaveText('You');
+    await expect(page.locator('#score-name-a')).toHaveText(guest);
   });
 });
 

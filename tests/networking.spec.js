@@ -17,6 +17,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     expect(await page.evaluate(() => window.__scene.uiMode)).toBe('multiplayer');
     expect(await page.evaluate(() => window.__scene.net.hasPeer())).toBe(false);
@@ -26,7 +27,7 @@ test.describe('multiplayer squad-confirm race', () => {
     await page.waitForTimeout(200);
 
     expect(await page.evaluate(() => window.__scene.matchStarted)).toBe(false);
-    await expect(page.locator('#squad-status')).toContainText('Not connected yet — share code');
+    await expect(page.locator('#squad-status')).toContainText('Not connected yet — waiting for Test Rival#0001');
   });
 
   test('once the real peer’s squad is known, the match starts with it — not a generated AI squad', async ({ page }) => {
@@ -37,6 +38,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.click('#confirm-squad-btn');
@@ -76,6 +78,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
     await page.click('#confirm-squad-btn');
@@ -106,6 +109,7 @@ test.describe('multiplayer squad-confirm race', () => {
     );
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.click('#pitch-randomize-btn');
 
@@ -193,6 +197,7 @@ test.describe('connection status line and squad receipts', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate(({ host, peers }) => {
       const s = window.__scene;
@@ -207,7 +212,7 @@ test.describe('connection status line and squad receipts', () => {
   }
   test('an extra tab in the room is called out instead of silently confusing who is host', async ({ page }) => {
     await multiWithPeer(page, { peers: 2 });
-    await expect(page.locator('#squad-status')).toContainText('There are 2 other players in room');
+    await expect(page.locator('#squad-status')).toContainText("There are 2 other players in this match");
   });
 
   test('host: shows what has arrived, acknowledges the guest\'s squad, and starts', async ({ page }) => {
@@ -290,6 +295,7 @@ test.describe('only Multiplayer plays over the network', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate(() => {
       const s = window.__scene;
@@ -362,6 +368,7 @@ test.describe('looking for the rival', () => {
   test('multiplayer starts out searching and the status line counts the seconds', async ({ page }) => {
     await waitForRosterAtModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     const r = await page.evaluate(async () => {
       const m = await import('/src/network/fastTorrent.js');
@@ -380,6 +387,7 @@ test.describe('looking for the rival', () => {
   test('setSearching flips the pace and searchingFor reports null once not searching', async ({ page }) => {
     await waitForRosterAtModeSelect(page);
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     const r = await page.evaluate(async () => {
       const m = await import('/src/network/fastTorrent.js');
@@ -403,6 +411,7 @@ test.describe('guest responsiveness', () => {
     await page.waitForFunction(() => document.querySelectorAll('#squad-pick-list .pick-card').length > 0, { timeout: 15000 });
     await page.click('#landing-play-btn');
     await page.click('#mode-multi-btn');
+    await page.fill('#mode-rival-input', 'Test Rival#0001');
     await page.click('#mode-multi-start-btn');
     await page.evaluate((host) => {
       const s = window.__scene;
@@ -584,5 +593,98 @@ test.describe('guest responsiveness', () => {
     expect(r.b2).toEqual([true, false]);
     expect(r.fresh).toEqual([false, false]);
     expect(r.lvl).toBe(1);
+  });
+  test("the guest's duel countdown and stuns run on the host's clock, however far apart the pages loaded", async ({ browser }) => {
+    const hostPage = await browser.newPage();
+    await hostMatch(hostPage);
+    const { state, hostSquad } = await hostPage.evaluate(async () => {
+      const s = window.__scene;
+      await new Promise((r) => setTimeout(r, 300));
+      const st = s.__states.filter((d) => d.matchStarted);
+      return { state: st.reduce((acc, d) => ({ ...acc, ...d }), {}), hostSquad: s.mySquadPayload };
+    });
+    await hostPage.close();
+    expect(Number.isFinite(state.hostNow)).toBe(true);
+
+    const page = await browser.newPage();
+    await multiplayer(page, { host: false });
+    await page.evaluate(({ state, hostSquad }) => {
+      const s = window.__scene;
+      s.mySquadPayload = { starterIds: state.starterIds.b, benchIds: [], formation: '4-4-2' };
+      s.mySquadConfirmed = true;
+      s.remoteSquadPayload = hostSquad;
+      s._incomingState(state);
+      s._buildClientTeams();
+      // The host's page has been open ten minutes longer than ours: its
+      // clock is far ahead. A duel against us with 10 of its 20s left.
+      const hostNow = s.time.now + 600000;
+      s._incomingState({ ...state, hostNow, confrontResult: null,
+        confrontation: { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.teamA[5].id, defenderId: s.teamB[5].id, deadline: hostNow + 10000, reveal: null, attackerLocked: false, solo: false, keeperReach: null, shotLine: null },
+        stuns: [{ id: s.teamA[3].id, until: hostNow + 5000 }, { id: s.teamA[4].id, until: hostNow - 1 }] });
+    }, { state, hostSquad });
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      return {
+        panel: document.getElementById('confrontation-ui').style.display,
+        fill: parseFloat(document.getElementById('confrontation-timer-fill').style.width),
+        stunned: s._isStunned(s.teamA[3].id, s.time.now),
+        over: s._isStunned(s.teamA[4].id, s.time.now),
+      };
+    });
+    expect(r.panel).toBe('flex');
+    expect(r.fill).toBeGreaterThan(40); // about half: not empty, not full
+    expect(r.fill).toBeLessThan(51);
+    expect(r.stunned).toBe(true);
+    expect(r.over).toBe(false);
+  });
+
+  test('the host stays paused until both players have closed their team panel, in either order', async ({ page }) => {
+    await hostMatch(page);
+    const state = () => page.evaluate(() => {
+      const s = window.__scene;
+      return { paused: !!s.paused, tp: { ...s.teamPanel }, panel: document.getElementById('sub-panel').style.display, banner: document.getElementById('pause-wait-banner').style.display, text: document.getElementById('pause-wait-banner').textContent };
+    });
+    // The guest opens it: open on both, paused.
+    await page.evaluate(() => { window.__scene.remoteInput.teamPanelRequest = 'open'; });
+    await page.waitForFunction(() => window.__scene.paused === true, { timeout: 2000 });
+    expect((await state()).tp).toEqual({ A: true, B: true });
+    expect((await state()).panel).toBe('flex');
+    // We close ours first: hidden here, still paused, waiting for them.
+    await page.click('#sub-cancel-btn');
+    await page.waitForFunction(() => window.__scene.teamPanel.A === false, { timeout: 2000 });
+    let st = await state();
+    expect(st).toMatchObject({ paused: true, tp: { A: false, B: true }, panel: 'none', banner: 'block' });
+    expect(st.text).toContain('waiting for Test Rival#0001');
+    // Their close resumes the match.
+    await page.evaluate(() => { window.__scene.remoteInput.teamPanelRequest = 'close'; });
+    await page.waitForFunction(() => window.__scene.paused === false, { timeout: 2000 });
+    expect(await state()).toMatchObject({ tp: { A: false, B: false }, panel: 'none', banner: 'none' });
+
+    // The other order: we open, they close first — our panel stays, still paused.
+    await page.click('#sub-button');
+    await page.waitForFunction(() => window.__scene.paused === true, { timeout: 2000 });
+    await page.evaluate(() => { window.__scene.remoteInput.teamPanelRequest = 'close'; });
+    await page.waitForFunction(() => window.__scene.teamPanel.B === false, { timeout: 2000 });
+    expect(await state()).toMatchObject({ paused: true, tp: { A: true, B: false }, panel: 'flex', banner: 'none' });
+    await page.click('#sub-cancel-btn');
+    await page.waitForFunction(() => window.__scene.paused === false, { timeout: 2000 });
+    // And what it sends tells the guest whose panel is open.
+    expect(await page.evaluate(() => window.__scene.__states.at(-1).teamPanel)).toEqual({ A: false, B: false });
+  });
+
+  test("the guest shows its own panel from its own flag, and waits for the host's", async ({ page }) => {
+    await multiplayer(page, { host: false });
+    const view = (tp) => page.evaluate((tp) => {
+      const s = window.__scene;
+      s._incomingState({ matchStarted: true, teamPanel: tp });
+      return { panel: document.getElementById('sub-panel').style.display, banner: document.getElementById('pause-wait-banner').style.display, text: document.getElementById('pause-wait-banner').textContent };
+    }, tp);
+    expect(await view({ A: true, B: true })).toMatchObject({ panel: 'flex', banner: 'none' });
+    const waiting = await view({ A: true, B: false });
+    expect(waiting).toMatchObject({ panel: 'none', banner: 'block' });
+    expect(waiting.text).toContain('waiting for Test Rival#0001');
+    expect(await view({ A: false, B: true })).toMatchObject({ panel: 'flex', banner: 'none' });
+    expect(await view({ A: false, B: false })).toMatchObject({ panel: 'none', banner: 'none' });
   });
 });

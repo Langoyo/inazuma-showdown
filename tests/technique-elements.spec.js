@@ -163,7 +163,7 @@ test.describe('mouse wheel', () => {
   test('scrolling over the pitch pans the camera', async ({ page }) => {
     await waitForRosterLoaded(page);
     await startMatch(page);
-    const box = await page.locator('canvas').boundingBox();
+    const box = await page.locator('#game-container canvas').boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     const before = await page.evaluate(() => window.__scene.cameras.main.scrollY);
     await page.mouse.wheel(0, 200);
@@ -204,7 +204,7 @@ test.describe('landscape fits the pitch to the screen width', () => {
     expect(r.matches).toBe(true); // taps land where Phaser draws
     // The wheel only moves it up and down: the width is already fully in view.
     const x0 = r.scrollX;
-    const box = await page.locator('canvas').boundingBox();
+    const box = await page.locator('#game-container canvas').boundingBox();
     await page.mouse.move(box.x + 500, box.y + 300);
     await page.mouse.wheel(300, 0);
     await page.waitForTimeout(200);
