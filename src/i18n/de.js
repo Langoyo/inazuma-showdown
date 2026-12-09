@@ -369,4 +369,6 @@ export default {
   "waiting for your rival": "warte auf deinen Gegner",
   "Throw-in: tap a teammate to pass": "Einwurf: tippe einen Mitspieler zum Passen an",
   "Kick-off: tap a teammate to pass": "Anstoß: tippe einen Mitspieler zum Passen an",
+  "Hide the choices to see the pitch": "Auswahl ausblenden, um das Spielfeld zu sehen",
+  "Show the choices": "Auswahl zeigen",
 };

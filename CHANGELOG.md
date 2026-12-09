@@ -4,6 +4,19 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Closer-set eyes; duel buttons never pass; fold the duel panel
+- **Front view:** the eyes are two pixels apart instead of four (they read
+  as too far apart).
+- **A press on a duel button is only that button.** Taps that start on
+  anything over the pitch (a technique, the HUD) no longer reach the pitch
+  too, where they lined up a pass after the duel.
+- **▾ on the duel panel** folds its choices away to see the pitch, draw
+  runs and line up the next pass; ▴ brings them back. Each new duel opens
+  unfolded.
+- Tests: `set-pieces.spec.js` (real clicks on the panel). The squad
+  editor's colour-preview test now expects the worn kit's shirt (it only
+  passed when the random XI's team had no known kit).
+
 ## The AI makes substitutions; kick-offs and throw-ins wait for a pass; a pass lined up in a duel
 - **AI substitutions by level** (`AI_LEVELS[level].sub`, `_aiConsiderSub`).
   - **When it acts:** a player is a candidate when they're tired (stamina
