@@ -176,3 +176,25 @@ test.describe('kit picker', () => {
     expect(r).toEqual(['home', 'away']);
   });
 });
+
+test.describe('Teams drawer', () => {
+  for (const [w, h] of [[390, 800], [1280, 800]]) {
+    test(`opens as a drawer from the right, above the confirm bar; only the tiles scroll; tapping the left closes it (${w}×${h})`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await waitForRosterLoaded(page);
+      await page.click('#teams-tab-btn');
+      await page.evaluate(() => Promise.all(document.querySelector('#teams-panel .teams-card').getAnimations().map((a) => a.finished)));
+      const r = await page.evaluate(() => {
+        const c = document.querySelector('#teams-panel .teams-card').getBoundingClientRect(), g = document.getElementById('teams-grid');
+        return { right: c.right, left: c.left, top: c.top, bottom: c.bottom, bar: document.getElementById('confirm-bar').getBoundingClientRect().top, gridScrolls: g.scrollHeight > g.clientHeight };
+      });
+      expect(r.right).toBeCloseTo(w, 0);
+      expect(r.left).toBeGreaterThan(w * 0.2);
+      expect(r.top).toBe(0);
+      expect(r.bottom).toBeLessThanOrEqual(r.bar + 1);
+      expect(r.gridScrolls).toBe(true);
+      await page.mouse.click(10, 300);
+      await expect(page.locator('#teams-panel')).toBeHidden();
+    });
+  }
+});

@@ -4,6 +4,15 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The Teams panel is a drawer from the right
+- The Teams panel (and the emblem and Kits pickers that share it) slides
+  in from the right, like Browse Players on a phone.
+  - It stops right above the confirm bar, measured when it opens because
+    the bar's height varies.
+  - It leaves the left of the screen showing; tap there to close it.
+  - Only the tiles scroll; the title, search and hint stay put.
+- Tests: `kits.spec.js` (phone and wide screen).
+
 ## Browse Players: 30 a page again, only the cards scroll
 - Pages hold 30 players again, instead of only as many as fit on screen.
 - The page buttons stay in view; only the player cards scroll.

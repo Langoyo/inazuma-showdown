@@ -1368,7 +1368,11 @@ export default class GameScene extends Phaser.Scene {
       :mode==='kit'?"Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch."
       :"Pick a team to load its players into your squad, with its kit and emblem.");
     document.getElementById('teams-search').value='';
-    document.getElementById('teams-panel').style.display='flex';
+    // A drawer that stops right above the confirm bar (its height varies
+    // with the status line under the button).
+    const panel=document.getElementById('teams-panel'), bar=document.getElementById('confirm-bar');
+    panel.style.bottom=bar&&getComputedStyle(bar).display!=="none"?`${bar.offsetHeight}px`:'0px';
+    panel.style.display='flex';
     this._renderTeamsPanel();
   }
   _closeTeamsPanel(){ document.getElementById('teams-panel').style.display='none'; }
