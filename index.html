@@ -98,6 +98,7 @@
       white-space: nowrap; opacity: 0.9;
     }
     #scoreboard .team-name:empty { display: none; }
+    #scoreboard .team-name.has-emblem { display: none; }
     #scoreboard .team-name#score-name-a { text-align: right; }
     #scoreboard .team-name#score-name-b { text-align: left; }
     #scoreboard .score { font-family: 'Jersey 10','Silkscreen',monospace; font-size: 26px; letter-spacing: 2px; white-space: nowrap; }
@@ -105,7 +106,7 @@
       #scoreboard { padding: 5px 10px; }
       #scoreboard .score-row { gap: 5px; }
       #scoreboard .team-name { max-width: 56px; font-size: 10px; }
-      .score-emblem { width: 22px; height: 17px; }
+      .score-emblem { width: 30px; height: 23px; }
     }
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
     #sp-bar-wrap {
@@ -244,7 +245,7 @@
     #wasd-s { grid-area: s; } #wasd-d { grid-area: d; }
     /* Player stat popup */
     /* ---- team emblems: scoreboard, full-time report, editor, Teams panel */
-    .score-emblem { width: 26px; height: 20px; object-fit: contain; image-rendering: auto; flex: 0 0 auto; }
+    .score-emblem { width: 34px; height: 26px; object-fit: contain; image-rendering: auto; flex: 0 0 auto; }
     .ft-team img { width: 22px; height: 17px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
     #squad-name-row { display: flex; gap: 6px; align-items: stretch; }
     #squad-emblem-btn { flex: 0 0 auto; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 2px 6px; }
@@ -1005,6 +1006,14 @@
           <input type="checkbox" id="my-team-color-auto" checked style="cursor:pointer;">Automatic
         </label>
         <span class="info-icon" data-info-title="Team colors" data-info-body="The kit color an XI plays in on the pitch — yours on the Me tab, the AI rival's on the Rival tab. Left on Automatic it follows whichever real team most of that starting XI belongs to, and the swatch shows you what that currently works out to — change the squad and it updates. Pick a color yourself and it overrides that until you tick Automatic again. If both sides end up too alike, the rival's is shifted so they can be told apart. A real connected opponent always picks their own color.">ⓘ</span>
+      </div>
+
+      <!-- The pitch the match is played on. Online, the host's pick is used
+           for both players. -->
+      <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;">
+        <label style="font-size:12px;" for="field-select">Field:</label>
+        <select id="field-select" class="pixel-select" style="flex:1 1 auto;min-width:0;max-width:260px;"></select>
+        <span class="info-icon" data-info-title="Field" data-info-body="The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.">ⓘ</span>
       </div>
 
       <!-- The dice sits as a sibling overlay, not a child of #formation-pitch

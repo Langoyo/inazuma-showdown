@@ -80,6 +80,10 @@ test.describe('kits and emblems', () => {
     await expect(page.locator('#score-emblem-a')).toHaveAttribute('src', /zeus/);
     await expect(page.locator('#score-emblem-b')).toHaveAttribute('src', '/emblems/orpheus.webp');
     await expect(page.locator('#score-emblem-a')).toBeVisible();
+    // The emblem stands in for the name on the scoreboard (kept as its tooltip).
+    await expect(page.locator('#score-name-a')).toBeHidden();
+    await expect(page.locator('#score-name-b')).toBeHidden();
+    expect(await page.locator('#score-emblem-b').getAttribute('title')).toBe(await page.locator('#score-name-b').textContent());
     // Full time: both emblems beside the team names.
     await page.evaluate(() => { const s = window.__scene; s.matchClock.secondsRemaining = 0; s.matchClock.half = 2; s.matchClock.ended = true; s._renderClock(s.matchClock); });
     await expect(page.locator('#fulltime-report .ft-team img')).toHaveCount(2);

@@ -25,7 +25,7 @@ test.describe('pixel art', () => {
       return {
         pixelArt: s.game.config.pixelArt === true && s.game.config.antialias === false,
         missing: keys.filter((k) => !t.exists(k)),
-        playerFrames: ['idle', 'run1', 'run2', 'run3'].every((f) => t.get('px-pl-base').has(f) && ['shirt', 'sleeves', 'shorts', 'socks'].every((k) => t.get(`px-pl-${k}`).has(f)) && t.get('px-pl-hair').has(f)),
+        playerFrames: ['d', 'dr', 'r', 'ur', 'u'].every((d) => ['idle', 'run1', 'run2', 'run3'].every((st) => { const f = `${d}_${st}`; return t.get('px-pl-base').has(f) && ['shirt', 'sleeves', 'shorts', 'socks'].every((k) => t.get(`px-pl-${k}`).has(f)) && ['px-pl-hair', 'px-pl-hair-1', 'px-pl-hair-2'].every((h) => t.get(h).has(f)); })),
         ballFrames: ['b0', 'b1', 'b2', 'b3'].every((f) => t.get('px-ball').has(f)),
       };
     });
@@ -192,11 +192,36 @@ test.describe('pixel art', () => {
       // The same player always gets the same one.
       const e = all[3], before = e.gfx.px.hair.texture.key;
       s._applyHair(e);
-      return { styles: [...styles].sort(), same: e.gfx.px.hair.texture.key === before, h: s.textures.get('px-pl-base').get('idle').height };
+      return { styles: [...styles].sort(), same: e.gfx.px.hair.texture.key === before, h: s.textures.get('px-pl-base').get('d_idle').height };
     });
     expect(r.styles.length).toBeGreaterThan(1);
     expect(r.styles.every((k) => /^px-pl-hair(-[12])?$/.test(k))).toBe(true);
     expect(r.same).toBe(true);
     expect(r.h).toBe(17);
+  });
+  test('players face eight ways: the way they run, mirrored for the left-hand ones; standing, towards the ball', async ({ page }) => {
+    await match(page);
+    const r = await page.evaluate(() => {
+      const v = (x, y) => { const o = window.__scene.constructor._view8(x, y); return `${o.dir}${o.flip ? '<' : ''}`; };
+      return [v(1, 0), v(1, 1), v(0, 1), v(-1, 1), v(-1, 0), v(-1, -1), v(0, -1), v(1, -1)];
+    });
+    expect(r).toEqual(['r', 'dr', 'd', 'dr<', 'r<', 'ur<', 'u', 'ur']);
+    await page.evaluate(() => window.__scene._setPaused(true));
+    // Run straight up the screen: the back view, not mirrored.
+    // (What it showed is noted on each step: a slow machine can draw a frame
+    // between the last step and a later read, and that one stands still.)
+    await frames(page, 20, `const e=s.teamA[6]; if(i>=8) (s.__seen=s.__seen||[]).push(e.gfx.px.dir+':'+e.gfx.px.base.frame.name); s.matter.body.setPosition(e.body,{x:e.body.position.x,y:e.body.position.y-4});`);
+    const seen = await page.evaluate(() => window.__scene.__seen);
+    expect(seen.every((k) => k.startsWith('u:'))).toBe(true);
+    expect(seen.some((k) => /^u:u_run/.test(k))).toBe(true);
+    // Standing: towards the ball.
+    await frames(page, 15, ``);
+    const still = await page.evaluate(() => {
+      const s = window.__scene, e = s.teamA[6], b = s._ballLast;
+      const o = s.constructor._view8(b.x - e.gfx.x, b.y - e.gfx.y);
+      return { dir: e.gfx.px.dir, want: o.dir, frame: e.gfx.px.frame };
+    });
+    expect(still.frame).toBe('idle');
+    expect(still.dir).toBe(still.want);
   });
 });

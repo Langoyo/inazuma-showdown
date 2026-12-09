@@ -4,6 +4,38 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Pick the field; eight-way players; emblem-only scoreboard
+- **A Field menu** in the squad editor (`src/data/fields.js`). The choice is
+  remembered in the browser and travels with the squad. Online, the host's
+  pick is used on both screens; tournaments and story matches use the one in
+  your squad. Squads saved before this play on the classic pitch.
+  - **Four stadiums from the 3D models** (Raimon Junior High, Royal Academy,
+    Zeus Stadium, Shopping District) in `public/fields/`.
+    - Each is rendered top-down with flat, unlit textures and nearest-pixel
+      filtering. The crop runs touchline to touchline and goal line to goal
+      line, plus the game's run-off.
+    - All four models share one field layout (touchlines at x ±67.8, goal
+      lines at z ±104.8). Their own goals are hidden; the game draws its
+      own, so the goals are the same size on every field.
+    - Lines are thickened to 2px so they stay visible zoomed out on a phone.
+    - Their penalty box is real-sized (59% × 15.5% of the field), and fouls
+      are judged against that painted box on these fields.
+  - **Three drawn pitches** (`PITCH_THEMES` in `src/gfx/pixelArt.js`):
+    Alius Academy's Genesis field, Fuji Forest and Umbrella Junior High.
+    - They're in the game's own layout, coloured from the pitches on the DS
+      games' 2D maps.
+    - Those pitches are only 60–140px across, too small to scale up.
+  - Swapping the field happens at kick-off. A stadium image loads on demand,
+    and the classic pitch stays if it fails to load.
+- **Players face eight ways**, as in the games: down, down-right, right,
+  up-right, up, and the left-hand ones mirrored. A running player faces
+  where they run; a standing one faces the ball.
+- **The scoreboard shows only the emblem** of a team that has one; the name
+  is its tooltip. Teams without an emblem still show the name.
+- Tests: `fields.spec.js`, `pixel-art.spec.js` (eight directions; the
+  running check now notes each frame, so a slow machine can't catch a
+  stood-still frame in between), `kits.spec.js`.
+
 ## Players drawn more like the DS games
 - **The new footballer sprite** (`src/gfx/pixelArt.js`, 12×17 at the same
   scale, so about the same size on the pitch) follows the original games'

@@ -10,9 +10,12 @@
 export const ART_SCALE = 2;
 
 // ---- footballer ------------------------------------------------------------
-// 12×17, facing right (flipped for left), drawn after the DS games' players:
-// a big head (half the height), a short body, dark outlines and two-tone
-// shading. Layers, all cut from the same maps so they line up:
+// 12×17, drawn after the DS games' players: a big head (half the height), a
+// short body, dark outlines and two-tone shading. Like the games, players
+// face eight ways: five views are drawn (DIRS) and the left-hand ones are
+// the right-hand views mirrored. Every texture holds one frame per view and
+// step of the run cycle, named "<view>_<step>" (playerFrame).
+// Layers, all cut from the same maps so they line up:
 //   base    — outline, skin (s/S), eyes (e), mouth (m), boots (b/B)
 //   shirt   — the jersey (k/K above the shorts)
 //   sleeves — v/V
@@ -26,11 +29,17 @@ export const PLAYER_W = 12, PLAYER_H = 17;
 export const PLAYER_FRAMES = ['idle', 'run1', 'run2', 'run3'];
 // The run cycle plays run1 → run2 → run3 → run2.
 export const RUN_CYCLE = ['run1', 'run2', 'run3', 'run2'];
+// The five drawn views: towards the camera (d), the front diagonal (dr),
+// side on (r), the back diagonal (ur) and away from the camera (u).
+export const DIRS = ['d', 'dr', 'r', 'ur', 'u'];
+/** A texture frame: one view at one step of the run cycle. */
+export const playerFrame = (dir, step) => `${dir}_${step}`;
 
 // Rows 0–8 are the head; the jersey runs from row 9 to the shorts.
 const HEAD_ROWS = 9, JERSEY_END = 13;
-const PLAYER_MAPS = {
-  idle: [
+// Heads (rows 0–8) per view; the back diagonal shows the back of the head.
+const FACES = {
+  dr: [
     '............',
     '............',
     '...oooooo...',
@@ -40,110 +49,311 @@ const PLAYER_MAPS = {
     '.oSssesseso.',
     '..oSsssssmo.',
     '...ooSssoo..',
-    '..okkkkkko..',
-    '.ovkkkkkkvo.',
-    '.osKkkkkkso.',
-    '..oKKKKKKo..',
-    '..owwwwwwo..',
-    '..owWooWwo..',
-    '...oko.oko..',
-    '..oBbo.oBbo.',
   ],
-  run1: [
+  d: [
     '............',
     '............',
     '...oooooo...',
     '..osssssso..',
     '.osssssssso.',
-    '.osssesseso.',
-    '.oSssesseso.',
-    '..oSsssssmo.',
-    '...ooSssoo..',
-    '..okkkkkkvo.',
-    '.ovkkkkkkso.',
-    'osKkkkkkko..',
-    '..oKKKKKKo..',
-    '..owwwwwwo..',
-    '.owWo.owwo..',
-    '.oko...okoo.',
-    '.oBbo...obb.',
+    '.osesssseso.',
+    '.oSesssseSo.',
+    '..ossmmsso..',
+    '...ooSSoo...',
   ],
-  run2: [
+  r: [
     '............',
     '............',
     '...oooooo...',
     '..osssssso..',
-    '.osssssssso.',
-    '.osssesseso.',
-    '.oSssesseso.',
-    '..oSsssssmo.',
-    '...ooSssoo..',
-    '..okkkkkko..',
-    '..ovkkkkko..',
-    '..osKkkkko..',
-    '..oKKKKKKo..',
-    '..owwwwwwo..',
-    '...owwwwo...',
-    '....okoko...',
-    '....obobbo..',
+    '..osssssssso',
+    '..osssssseso',
+    '..oSssssseso',
+    '...oSsssssmo',
+    '....ooSssoo.',
   ],
-  run3: [
+  u: [
     '............',
     '............',
     '...oooooo...',
     '..osssssso..',
     '.osssssssso.',
-    '.osssesseso.',
-    '.oSssesseso.',
-    '..oSsssssmo.',
-    '...ooSssoo..',
-    '.sokkkkkko..',
-    '.ovkkkkkkvo.',
-    '..okkkkkkso.',
-    '..oKKKKKKo..',
-    '..owwwwwwo..',
-    '..owwo.owWo.',
-    '.oko....oko.',
-    'oBbo....oBbo',
+    '.osssssssso.',
+    '.oSssssssSo.',
+    '..oSssssSo..',
+    '...oossoo...',
   ],
 };
-// Spiky, long and short. Which one a player gets comes from their id
-// (GameScene._applyHair), so a team isn't eleven copies of one haircut.
+FACES.ur = FACES.u;
+// Bodies (rows 9–16): side-on for the side and diagonal views, square-on
+// (feet alternating) for the front and back.
+const BODIES = {
+  side: {
+    idle: [
+      '..okkkkkko..',
+      '.ovkkkkkkvo.',
+      '.osKkkkkkso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owWooWwo..',
+      '...oko.oko..',
+      '..oBbo.oBbo.',
+    ],
+    run1: [
+      '..okkkkkkvo.',
+      '.ovkkkkkkso.',
+      'osKkkkkkko..',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '.owWo.owwo..',
+      '.oko...okoo.',
+      '.oBbo...obb.',
+    ],
+    run2: [
+      '..okkkkkko..',
+      '..ovkkkkko..',
+      '..osKkkkko..',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '...owwwwo...',
+      '....okoko...',
+      '....obobbo..',
+    ],
+    run3: [
+      '.sokkkkkko..',
+      '.ovkkkkkkvo.',
+      '..okkkkkkso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owwo.owWo.',
+      '.oko....oko.',
+      'oBbo....oBbo',
+    ],
+  },
+  vert: {
+    idle: [
+      '..okkkkkko..',
+      '.ovkkkkkkvo.',
+      '.osKkkkkKso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owWooWwo..',
+      '..oko..oko..',
+      '.oBbo..oBbo.',
+    ],
+    run1: [
+      '..okkkkkko..',
+      '.ovkkkkkkvo.',
+      '.osKkkkkKso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owWooWwo..',
+      '..oko..obbo.',
+      '.oBbo.......',
+    ],
+    run2: [
+      '..okkkkkko..',
+      '.ovkkkkkkvo.',
+      '.osKkkkkKso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owWooWwo..',
+      '..oko..oko..',
+      '.oBbo..oBbo.',
+    ],
+    run3: [
+      '..okkkkkko..',
+      '.ovkkkkkkvo.',
+      '.osKkkkkKso.',
+      '..oKKKKKKo..',
+      '..owwwwwwo..',
+      '..owWooWwo..',
+      '.obbo..oko..',
+      '.......oBbo.',
+    ],
+  },
+};
+const DIR_BODY = { d: 'vert', u: 'vert', dr: 'side', r: 'side', ur: 'side' };
+const PLAYER_MAPS = Object.fromEntries(DIRS.flatMap((d) => PLAYER_FRAMES.map((f) => [playerFrame(d, f), [...FACES[d], ...BODIES[DIR_BODY[d]][f]]])));
+// Spiky, long and short, each in every view. Which one a player gets comes
+// from their id (GameScene._applyHair), so a team is not eleven copies of
+// one haircut.
 const HAIR_STYLES = [
-  [
-    '...o.o.o....',
-    '..ohohohoo..',
-    '.ohhLhhhhhoo',
-    'ohhLhhhhhhho',
-    'ohhhhhhhhhho',
-    'oHhhhh.hh.o.',
-    'oHHh........',
-    '.oHo........',
-    '..o.........',
-  ],
-  [
-    '............',
-    '...oooooo...',
-    '..ohhhhhhoo.',
-    '.ohhLLhhhhho',
-    '.ohLhhhhhhho',
-    'ohhhhhh.hho.',
-    'oHhhh.......',
-    'oHHho.......',
-    'oHHo........',
-    'ooo.........',
-  ],
-  [
-    '............',
-    '............',
-    '...oooooo...',
-    '..ohhhLhhoo.',
-    '.ohhLhhhhho.',
-    '.oHhhhh.hho.',
-    '.oHh........',
-    '..o.........',
-    '............',
-  ],
+  {
+    dr: [
+      '...o.o.o....',
+      '..ohohohoo..',
+      '.ohhLhhhhhoo',
+      'ohhLhhhhhhho',
+      'ohhhhhhhhhho',
+      'oHhhhh.hh.o.',
+      'oHHh........',
+      '.oHo........',
+      '..o.........',
+    ],
+    d: [
+      '...o.oo.o...',
+      '..ohohhoho..',
+      '.ohhLhhhhho.',
+      'ohhLhhhhhhho',
+      'ohhhhhhhhhho',
+      'oHh......hHo',
+      'oHH......HHo',
+      '.oo......oo.',
+    ],
+    u: [
+      '...o.oo.o...',
+      '..ohohhoho..',
+      '.ohhLhhhhho.',
+      'ohhLhhhhhhho',
+      'ohhhhhhhhhho',
+      'ohhhhhhhhhho',
+      'oHhhhhhhhhHo',
+      '.oHHhhhhHHo.',
+      '..ooHHHHoo..',
+    ],
+    ur: [
+      '...o.o.o....',
+      '..ohohohoo..',
+      '.ohhLhhhhhoo',
+      'ohhLhhhhhhho',
+      'ohhhhhhhhhho',
+      'ohhhhhhhhho.',
+      'oHhhhhhhho..',
+      '.oHHhhhHo...',
+      '..ooHHoo....',
+    ],
+    r: [
+      '...o.o.o....',
+      '..ohohohoo..',
+      '.ohhLhhhhhoo',
+      'ohhLhhhhhhho',
+      'ohhhhhhhhho.',
+      'oHhhhhh.....',
+      'oHHhhh......',
+      '.oHHo.......',
+      '..oo........',
+    ],
+  },
+  {
+    dr: [
+      '............',
+      '...oooooo...',
+      '..ohhhhhhoo.',
+      '.ohhLLhhhhho',
+      '.ohLhhhhhhho',
+      'ohhhhhh.hho.',
+      'oHhhh.......',
+      'oHHho.......',
+      'oHHo........',
+      'ooo.........',
+    ],
+    d: [
+      '............',
+      '...oooooo...',
+      '..ohhhhhho..',
+      '.ohhLLhhhho.',
+      '.ohLhhhhhho.',
+      'ohh......hho',
+      'oHh......hHo',
+      'oHHo....oHHo',
+      'oHo......oHo',
+      'oo........oo',
+    ],
+    u: [
+      '............',
+      '...oooooo...',
+      '..ohhhhhho..',
+      '.ohhLLhhhho.',
+      '.ohLhhhhhho.',
+      'ohhhhhhhhhho',
+      'oHhhhhhhhhHo',
+      'oHHhhhhhhHHo',
+      'oHHhhhhhhHHo',
+      'ooHHHHHHHHoo',
+    ],
+    ur: [
+      '............',
+      '...oooooo...',
+      '..ohhhhhhoo.',
+      '.ohhLLhhhhho',
+      '.ohLhhhhhhho',
+      'ohhhhhhhhho.',
+      'oHhhhhhhho..',
+      'oHHhhhhho...',
+      'oHHhhhho....',
+      'ooHHHHoo....',
+    ],
+    r: [
+      '............',
+      '...oooooo...',
+      '..ohhhhhhoo.',
+      '.ohhLLhhhhho',
+      '.ohLhhhhhho.',
+      'ohhhhhh.....',
+      'oHhhhh......',
+      'oHHhho......',
+      'oHHho.......',
+      'oooo........',
+    ],
+  },
+  {
+    dr: [
+      '............',
+      '............',
+      '...oooooo...',
+      '..ohhhLhhoo.',
+      '.ohhLhhhhho.',
+      '.oHhhhh.hho.',
+      '.oHh........',
+      '..o.........',
+      '............',
+    ],
+    d: [
+      '............',
+      '............',
+      '...oooooo...',
+      '..ohhhLhho..',
+      '.ohhLhhhhho.',
+      '.oHh....hHo.',
+      '.oH......Ho.',
+      '..o......o..',
+      '............',
+    ],
+    u: [
+      '............',
+      '............',
+      '...oooooo...',
+      '..ohhhLhho..',
+      '.ohhLhhhhho.',
+      '.oHhhhhhhHo.',
+      '.oHHhhhhHHo.',
+      '..oHHHHHHo..',
+      '...oooooo...',
+    ],
+    ur: [
+      '............',
+      '............',
+      '...oooooo...',
+      '..ohhhLhhoo.',
+      '.ohhLhhhhho.',
+      '.oHhhhhhho..',
+      '.oHHhhhho...',
+      '..oHHHHo....',
+      '...oooo.....',
+    ],
+    r: [
+      '............',
+      '............',
+      '...oooooo...',
+      '..ohhhLhhoo.',
+      '.ohhLhhhhho.',
+      '.oHhhhh.....',
+      '.oHHh.......',
+      '..oo........',
+      '............',
+    ],
+  },
 ];
 export const HAIR_STYLE_COUNT = HAIR_STYLES.length;
 const BASE_PAL = {
@@ -192,10 +402,10 @@ function makePlayers(scene) {
   sheet(scene, TEX.plSleeves, PLAYER_MAPS, (c) => (c === 'v' || c === 'V' ? shadeOf(c) : null));
   sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' || c === 'W' ? shadeOf(c) : null));
   sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? shadeOf(c) : null));
-  // Hair doesn't move with the run cycle: the same picture in every frame.
-  HAIR_STYLES.forEach((rows, i) => {
-    const full = [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
-    const frames = Object.fromEntries(PLAYER_FRAMES.map((f) => [f, full]));
+  // Hair doesn't move with the run cycle: one picture per view.
+  HAIR_STYLES.forEach((views, i) => {
+    const pad = (rows) => [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+    const frames = Object.fromEntries(DIRS.flatMap((d) => PLAYER_FRAMES.map((f) => [playerFrame(d, f), pad(views[d])])));
     sheet(scene, hairTexture(i), frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
   });
 }
@@ -273,36 +483,86 @@ function makeMarkers(scene) {
   });
 }
 
+/** How each drawn pitch looks: field and apron band colours (light, dark),
+ *  line colour, speckle strength and an optional painter for anything more
+ *  (it gets fill(col,x,y,w,h), a seeded rnd(), the size W×H and the field's
+ *  rows top..top+FH). The non-classic ones take their colours from the
+ *  pitches on the DS games' 2D maps. */
+const PITCH_THEMES = {
+  classic: { field: ['#2f8f47', '#2a8342'], apron: ['#1e6633', '#1b5e2f'], line: '#f2f2f2', speckle: 0.10 },
+  // Alius Academy's Genesis field: blue panels, a lighter X and a glow in the
+  // middle, a dark frame with lights behind the goals.
+  genesis: {
+    field: ['#4890e0', '#4890e0'], apron: ['#284858', '#284858'], line: '#c8e8f0', speckle: 0.05,
+    extra({ fill, W, H, top, FH }) {
+      const cx = W / 2, cy = top + FH / 2;
+      for (let y = top; y < top + FH; y++) for (let x = 0; x < W; x++) {
+        const u = (x - cx) / (W / 2), v = (y - cy) / (FH / 2);
+        const xArm = Math.abs(Math.abs(u) - Math.abs(v)) < 0.22 && Math.abs(v) > 0.1;
+        const glow = u * u + v * v * 2.6 < 0.16;
+        if (xArm || glow) fill(((x + y) & 1) && (xArm !== glow) && Math.abs(Math.abs(u) - Math.abs(v)) > 0.17 ? '#4890e0' : '#58b0d8', x, y);
+      }
+      // The frame's lights, a row of them across each end.
+      for (const y of [6, H - 8]) for (let x = 10; x < W; x += 24) fill('#c8e8f0', x, y, 4, 2);
+    },
+  },
+  // Fuji Forest: a sand clearing lit from above, darker sand at the ends.
+  fuji: {
+    field: ['#d0c880', '#ccc47c'], apron: ['#a89c5c', '#a1955a'], line: '#f0ecc8', speckle: 0.08,
+    extra({ fill, rnd, W, H, top, FH }) {
+      // A soft shade off the lit patch, darker toward the touchlines.
+      for (let y = top; y < top + FH; y++) for (let x = 0; x < W; x++) {
+        const e = Math.min(x, W - 1 - x) / W;
+        if (e < 0.08 && rnd() < 0.5 + (0.08 - e) * 6) fill('#b8ae6a', x, y);
+      }
+      // Scattered stones on the apron.
+      for (let i = 0; i < 40; i++) { const x = Math.floor(rnd() * W), y = rnd() < 0.5 ? Math.floor(rnd() * (top - 6)) : top + FH + 4 + Math.floor(rnd() * (top - 6)); fill('#403830', x, y, 3, 2); fill('#909050', x, y, 2, 1); }
+    },
+  },
+  // Umbrella Junior High: a dirt pitch with teal grass behind the goals.
+  umbrella: {
+    field: ['#a09048', '#9d8d46'], apron: ['#007860', '#00705a'], line: '#d8d0c0', speckle: 0.09,
+    extra({ fill, rnd, W, H, top, FH }) {
+      // Tufts of lighter grass on the apron.
+      for (let i = 0; i < 120; i++) { const x = Math.floor(rnd() * W), y = rnd() < 0.5 ? Math.floor(rnd() * (top - 2)) : top + FH + 2 + Math.floor(rnd() * (top - 4)); fill('#2a9a6e', x, y, 2, 1); fill('#2a9a6e', x + 1, y - 1, 1, 1); }
+    },
+  },
+};
+
 // ---- pitch & goals -----------------------------------------------------------------
 /** The whole ground, run-off included, at half resolution: mown stripes, a
  *  light speckle, chunky white markings and the two goal nets. World layout
  *  in: { fieldW, fieldH, runoff, goalHalfWidth, goalDepth, paW, paH }. The
  *  image's top-left is world (0, -runoff). */
-function makePitch(scene, L) {
-  if (scene.textures.exists(TEX.pitch)) return;
+function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
+  if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
   const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
   const H = FH + top * 2;
-  const tex = scene.textures.createCanvas(TEX.pitch, W, H);
+  const tex = scene.textures.createCanvas(key, W, H);
   const ctx = tex.getContext();
   const fill = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
 
-  // Stripes, every 40 art px (80 world), lighter on the field than on the apron.
+  // Bands every 40 art px (80 world): mown stripes on grass, flat for themes
+  // whose two colours match. The apron behind each goal has its own pair.
   const BAND = 40;
   for (let y = 0; y < H; y++) {
     const onField = y >= top && y < top + FH;
     const light = Math.floor((y - top + BAND * 100) / BAND) % 2 === 0;
-    fill(onField ? (light ? '#2f8f47' : '#2a8342') : (light ? '#1e6633' : '#1b5e2f'), 0, y, W, 1);
+    const [l, d] = onField ? theme.field : theme.apron;
+    fill(light ? l : d, 0, y, W, 1);
   }
-  // A light speckle so the grass isn't flat (seeded: the same every load).
+  // Seeded noise (the same every load), used by the speckle and the extras.
   let seed = 1234567;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  if (theme.extra) theme.extra({ fill, rnd, W, H, top, FH });
+  // A light speckle so the ground isn't flat.
   for (let i = 0; i < W * H * 0.03; i++) {
     const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H);
-    fill(rnd() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)', x, y);
+    fill(rnd() < 0.5 ? `rgba(255,255,255,${theme.speckle})` : `rgba(0,0,0,${theme.speckle})`, x, y);
   }
 
-  const LINE = '#f2f2f2';
+  const LINE = theme.line;
   const hline = (x0, x1, y) => fill(LINE, x0, y - 1, x1 - x0, 2);
   const vline = (x, y0, y1) => fill(LINE, x - 1, y0, 2, y1 - y0);
   const rect = (x0, y0, x1, y1) => { hline(x0, x1, y0 + 1); hline(x0, x1, y1); vline(x0 + 1, y0, y1); vline(x1, y0, y1); };
@@ -333,7 +593,20 @@ function makePitch(scene, L) {
   // Corner arcs.
   for (const [ccx, ccy] of [[0, y0], [W, y0], [0, y1], [W, y1]]) arc(ccx, ccy, 5, (x, y) => y >= y0 && y <= y1);
 
-  // Goals: a net (lightened grass with a grid) inside chunky white posts.
+  paintGoals(ctx, L);
+  tex.refresh();
+  return key;
+}
+
+/** The two goal nets, drawn onto a pitch-sized canvas (art pixels): a net
+ *  (lightened ground with a grid) inside chunky white posts, reaching back
+ *  from each goal line into the run-off. Shared by the classic pitch and the
+ *  stadium fields, so the goals are the same size wherever you play. */
+function paintGoals(ctx, L) {
+  const A = ART_SCALE;
+  const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
+  const fill = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  const y0 = top, y1 = top + FH, cx = W / 2;
   const gw = Math.round(L.goalHalfWidth * 2 / A), gd = Math.round(L.goalDepth / A);
   for (const [line, dir] of [[y0, -1], [y1, 1]]) {
     const gx0 = Math.round(cx - gw / 2), gy0 = dir < 0 ? line - gd : line, gy1 = dir < 0 ? line : line + gd;
@@ -345,7 +618,27 @@ function makePitch(scene, L) {
     fill('#ffffff', gx0 - 2, dir < 0 ? gy0 : gy1 - 2, gw + 4, 2); // back of the net
     fill('#ffffff', gx0 - 2, line - 2, gw + 4, 3);       // the goal line itself, thicker
   }
+}
+
+/** A stadium field: `image` (a top-down render the size of the pitch
+ *  texture, run-off included) with the game's own goals drawn on it, as
+ *  texture `key`. Same size and placement as TEX.pitch. */
+export function makeFieldTexture(scene, key, image, L) {
+  if (scene.textures.exists(key)) return key;
+  const A = ART_SCALE;
+  const W = Math.round(L.fieldW / A), H = Math.round(L.fieldH / A) + Math.round(L.runoff / A) * 2;
+  const tex = scene.textures.createCanvas(key, W, H);
+  const ctx = tex.getContext();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(image, 0, 0, W, H);
+  paintGoals(ctx, L);
   tex.refresh();
+  return key;
+}
+
+/** A drawn pitch in one of PITCH_THEMES, as texture `key`. */
+export function makeThemedPitch(scene, key, theme, L) {
+  return makePitch(scene, L, key, PITCH_THEMES[theme] || PITCH_THEMES.classic);
 }
 
 /** Every texture the match draws with, created once (later calls are no-ops). */

@@ -354,4 +354,9 @@ export default {
   "Room:": "Sala:",
   "▸ Filters": "▸ Filtros",
   "{n} players": "{n} jogadores",
+  "Field:": "Campo:",
+  "Field": "Campo",
+  "Classic": "Clássico",
+  "Shopping District": "Zona comercial",
+  "The pitch the match is played on: the classic one, a stadium from the games seen from above, or a pitch drawn in the colours of one from the games' maps. The goals are the same size on every field. Playing online, the host's pick is the one both players see.": "O campo onde a partida é jogada: o clássico, um estádio dos jogos visto de cima ou um campo desenhado com as cores de um dos mapas dos jogos. Os gols têm o mesmo tamanho em todos. Online, vale a escolha do anfitrião para os dois jogadores.",
 };

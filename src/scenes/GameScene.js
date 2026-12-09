@@ -13,8 +13,9 @@ import { makeSeededKnockout, makeLeague, recordKnockoutResult, recordLeagueResul
 import TEAM_RENAMES from '../data/team-renames.json';
 import { STORY_RUNS, STORY_MIN_PLAYERS, getStoryRun, startStory, recordStoryResult, saveStory, loadStory, clearStory } from '../data/story.js';
 import { playKick, playPass, playGoal, playWhistle, playGkSave, isSfxEnabled, setSfxEnabled } from '../audio/sfx.js';
-import { ensurePixelTextures, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade, hairTexture, HAIR_STYLE_COUNT } from '../gfx/pixelArt.js';
+import { ensurePixelTextures, makeFieldTexture, makeThemedPitch, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade, hairTexture, HAIR_STYLE_COUNT, playerFrame } from '../gfx/pixelArt.js';
 import { hairColorFor, DEFAULT_HAIR } from '../gfx/hairColor.js';
+import { FIELDS, DEFAULT_FIELD, fieldById } from '../data/fields.js';
 import { teamKits, teamEmblem, plainKit, plainKeeperKit, allEmblems, emblemByKey } from '../data/kits.js';
 // ─── Constants ────────────────────────────────────────────────────────────
 // The logical field is big — the VIEWPORT (what the canvas shows) is smaller.
@@ -30,6 +31,7 @@ const GOAL_CLICK_MARGIN = 80;
 // instead of jammed under the scoreboard or the PT bar. GOAL_DEPTH is how far
 // the goal box reaches back — a box is a far easier tap target than a line.
 const GOAL_RUNOFF       = 170;
+const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
 const GOAL_DEPTH        = 90;
 // How long the full-time screen stays up before it drops back to the menu.
 // Where full time leaves a note for the page it reloads into (see _returnToMenu).
@@ -167,7 +169,7 @@ const WHEEL_LINE_PX     = 40;
 // Pixel sprites (see gfx/pixelArt.js and _animatePlayers / _drawBall).
 const RUN_ANIM_MIN_SPEED  = 18;  // px/s: slower than this shows the idle frame
 const RUN_STRIDE_PX       = 9;   // px moved per run-cycle frame
-const RUN_FACING_DEADZONE = 12;  // px/s sideways before a player turns to face that way
+const RUN_FACING_DEADZONE = 12;  // px/s of movement before a player turns to face it (else: the ball)
 const BALL_ROLL_PX        = 5;   // px rolled per ball frame
 const EXHAUSTED_RATIO     = 0.15; // stamina share below which a player shows two sweat drops (one below FATIGUE_THRESHOLD)
 const DROP_FALL_MS        = 900;  // one sweat drop's fall-and-fade loop
@@ -621,6 +623,9 @@ export default class GameScene extends Phaser.Scene {
     // (whichever real team most of the XI belongs to) for anyone who
     // never bothers with it, same as before this existed.
     this.myTeamColor=null;
+    // The pitch I'd like to play on (the host's pick is the one used).
+    this.myField=DEFAULT_FIELD;
+    try{ this.myField=fieldById(localStorage.getItem(FIELD_KEY)).id; }catch{}
     // The same for the AI rival's kit, set from the Rival tab (solo only).
     this.rivalTeamColor=null;
     // Rival-team state, only used solo vs AI — a real connected opponent
@@ -1003,7 +1008,28 @@ export default class GameScene extends Phaser.Scene {
     // (stripes, markings, goal nets, the darker run-off behind each goal),
     // the footballers, the ball and the markers — see gfx/pixelArt.js.
     ensurePixelTextures(this,{fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH});
-    this.add.image(0,this.WORLD_Y_MIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
+    this._pitchLayout={fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH};
+    this.pitchImage=this.add.image(0,this.WORLD_Y_MIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
+    this.fieldId=DEFAULT_FIELD;
+  }
+  /** Puts the match on field `id` (see data/fields.js): a drawn theme at
+   *  once, or a stadium image once it has loaded (the classic pitch shows
+   *  until then, and stays if it fails to load). A stadium's real-sized
+   *  penalty box becomes the one fouls are judged against. Same on both
+   *  screens: it only depends on the host's squad. */
+  _applyField(id){
+    const f=fieldById(id), L=this._pitchLayout; if(!L||!this.pitchImage) return;
+    this.fieldId=f.id;
+    this.PA_W=f.box?this.FIELD_W*f.box.w:L.paW; this.PA_H=f.box?this.FIELD_H*f.box.h:L.paH;
+    const key=`px-field-${f.id}`;
+    if(f.theme){ this.pitchImage.setTexture(f.theme==='classic'?TEX.pitch:makeThemedPitch(this,key,f.theme,L)); this.fieldReady=true; return; }
+    const show=()=>{ if(this.fieldId!==f.id) return; makeFieldTexture(this,key,this.textures.get(`${key}-src`).getSourceImage(),L); this.pitchImage.setTexture(key); this.fieldReady=true; };
+    this.fieldReady=false;
+    if(this.textures.exists(`${key}-src`)){ show(); return; }
+    this.load.image(`${key}-src`,f.image);
+    this.load.once(`filecomplete-image-${key}-src`,show);
+    this.load.once('loaderror',file=>{ if(file.key===`${key}-src`){ console.warn('[field] could not load',f.image); this.pitchImage.setTexture(TEX.pitch); this.fieldReady=true; } });
+    this.load.start();
   }
 
   _drawGoals(){
@@ -1442,6 +1468,10 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('my-team-color').addEventListener('input',e=>{
       this._edSetColor(e.target.value); this._syncTeamColorUI();
     });
+    const fieldSel=document.getElementById('field-select');
+    fieldSel.innerHTML=FIELDS.map(f=>`<option value="${f.id}">${tr(f.name)}</option>`).join('');
+    fieldSel.value=this.myField;
+    fieldSel.addEventListener('change',e=>{ this.myField=fieldById(e.target.value).id; try{ localStorage.setItem(FIELD_KEY,this.myField); }catch{} });
     document.getElementById('my-team-color-auto').addEventListener('change',e=>{
       // Unticking keeps whatever is on screen, so the colour doesn't jump
       // the moment you take manual control of it.
@@ -1912,9 +1942,12 @@ export default class GameScene extends Phaser.Scene {
   }
   _setScoreboardEmblems(urlA,urlB){
     this.emblemA=urlA||null; this.emblemB=urlB||null;
-    for(const [id,url] of [['score-emblem-a',urlA],['score-emblem-b',urlB]]){
-      const img=document.getElementById(id);
-      if(url){ img.src=url; img.hidden=false; } else { img.removeAttribute('src'); img.hidden=true; }
+    // The emblem stands for the team: its name only shows when there's none
+    // (it stays as the emblem's tooltip).
+    for(const [side,url] of [['a',urlA],['b',urlB]]){
+      const img=document.getElementById(`score-emblem-${side}`), name=document.getElementById(`score-name-${side}`);
+      if(url){ img.src=url; img.hidden=false; img.title=img.alt=name.textContent; } else { img.removeAttribute('src'); img.hidden=true; }
+      name.classList.toggle('has-emblem',!!url);
     }
   }
   _setScoreboardNames(nameA,nameB){
@@ -2724,7 +2757,7 @@ export default class GameScene extends Phaser.Scene {
 
   _confirmSquad(){
     const starterIds=this.squadSlots.filter(Boolean); if(starterIds.length!==TEAM_SIZE) return;
-    const payload={starterIds,benchIds:[...this.benchIds],formation:this.chosenFormation,color:this.myTeamColor,emblem:this.myEmblem||null,name:this._myTeamName()};
+    const payload={starterIds,benchIds:[...this.benchIds],formation:this.chosenFormation,color:this.myTeamColor,emblem:this.myEmblem||null,field:this.myField,name:this._myTeamName()};
     if(this.uiMode==='tournament'){ this._startTournamentWithSquad(payload); return; }
     if(this.uiMode==='story'){ this._startStoryWithSquad(payload); return; }
     this.mySquadPayload=payload; this.mySquadConfirmed=true; this._squadAcked=false;
@@ -3216,14 +3249,15 @@ export default class GameScene extends Phaser.Scene {
     const feet=12, img=(key,frame)=>this.add.image(0,feet,key,frame).setOrigin(0.5,1).setScale(ART_SCALE);
     const shadow=this.add.image(0,feet,TEX.shadow).setScale(ART_SCALE);
     const ring=this.add.image(0,feet,TEX.ellipse).setScale(ART_SCALE).setVisible(false);
-    const base=img(keeper?TEX.plKeeper:TEX.plBase,'idle'), hair=img(TEX.plHair,'idle').setTint(DEFAULT_HAIR);
+    const f0=playerFrame('d','idle');
+    const base=img(keeper?TEX.plKeeper:TEX.plBase,f0), hair=img(TEX.plHair,f0).setTint(DEFAULT_HAIR);
     // The kit in four layers, each tinted on its own (see _paintPlayer).
-    const kit={shirt:img(TEX.plShirt,'idle'),sleeves:img(TEX.plSleeves,'idle'),shorts:img(TEX.plShorts,'idle'),socks:img(TEX.plSocks,'idle')};
+    const kit={shirt:img(TEX.plShirt,f0),sleeves:img(TEX.plSleeves,f0),shorts:img(TEX.plShorts,f0),socks:img(TEX.plSocks,f0)};
     // Sweat drops beside the head of a tired player (one, or two when exhausted).
     const drop=(dx)=>this.add.image(dx,feet-24,TEX.drop).setScale(ART_SCALE).setVisible(false);
     const drops=[drop(9),drop(-9)];
     const c=this.add.container(x,y,[shadow,ring,base,kit.shorts,kit.socks,kit.shirt,kit.sleeves,hair,...drops]).setDepth(5);
-    c.px={base,kit,hair,ring,drops,dropPhase:Math.random(),tired:0,keeper,frame:'idle',facing:1,phase:0,vx:0,lastX:x,lastY:y};
+    c.px={base,kit,hair,ring,drops,dropPhase:Math.random(),tired:0,keeper,frame:'idle',dir:'d',facing:1,phase:0,vx:0,vy:0,lastX:x,lastY:y};
     return c;
   }
   /** The team's kit (the keeper's own for whoever is in goal), greyed while
@@ -3235,7 +3269,7 @@ export default class GameScene extends Phaser.Scene {
     // One drop when tired (below FATIGUE_THRESHOLD), two when exhausted.
     if(tired!==px.tired){ px.tired=tired; px.drops.forEach((d,i)=>d.setVisible(tired>i)); }
     // Gloves on whoever is in goal now (a substitution can change that).
-    if(keeper!=null&&keeper!==px.keeper){ px.keeper=keeper; px.base.setTexture(keeper?TEX.plKeeper:TEX.plBase,px.frame); px.kitSig=null; }
+    if(keeper!=null&&keeper!==px.keeper){ px.keeper=keeper; px.base.setTexture(keeper?TEX.plKeeper:TEX.plBase,px.frameKey||playerFrame(px.dir,px.frame)); px.kitSig=null; }
     const k=stunned?STUNNED_KIT:(kit?(px.keeper?kit.gk:kit.field):(px.keeper?plainKeeperKit(color,shade):plainKit(color)));
     const sig=`${k.shirt},${k.sleeves},${k.shorts},${k.socks}`;
     if(px.kitSig!==sig){ for(const part in px.kit) px.kit[part].setTint(k[part]); px.kitSig=sig; }
@@ -3256,7 +3290,7 @@ export default class GameScene extends Phaser.Scene {
     const id=e.id, p=getPlayerById(id); if(!e.gfx?.px) return;
     // A haircut per player, steady from match to match (from their id).
     let h=0; for(const ch of String(id)) h=(h*31+ch.charCodeAt(0))>>>0;
-    e.gfx.px.hair.setTexture(hairTexture(h%HAIR_STYLE_COUNT),e.gfx.px.frame);
+    e.gfx.px.hair.setTexture(hairTexture(h%HAIR_STYLE_COUNT),e.gfx.px.frameKey||playerFrame(e.gfx.px.dir,e.gfx.px.frame));
     hairColorFor(p).then(col=>{ if(e.id===id&&e.gfx?.px){ e.gfx.px.hair.setTint(col); e.gfx.px.hairTint=col; } });
   }
   /** 0 = fine, 1 = tired (below the stamina share where a player starts to
@@ -3271,6 +3305,14 @@ export default class GameScene extends Phaser.Scene {
   /** Run cycle and facing, from how far each sprite actually moved since the
    *  last frame — so the guest animates from the synced positions just like
    *  the host does from physics. Nearly still: the idle frame. */
+  /** Which of the five drawn views shows movement along (x, y) on screen
+   *  (y down), and whether to mirror it: eight 45° sectors, the left-hand
+   *  ones being the right-hand views flipped. */
+  static _view8(x,y){
+    const a=Math.atan2(y,x)*180/Math.PI; // 0 = right, 90 = down
+    const sector=((Math.round(a/45)%8)+8)%8; // 0 right, 1 down-right, 2 down, 3 down-left, …
+    return [{dir:'r',flip:false},{dir:'dr',flip:false},{dir:'d',flip:false},{dir:'dr',flip:true},{dir:'r',flip:true},{dir:'ur',flip:true},{dir:'u',flip:false},{dir:'ur',flip:false}][sector];
+  }
   _animatePlayers(){
     const dt=Math.max(1,this.game.loop.delta)/1000;
     for(const e of [...this.teamA,...this.teamB]){
@@ -3279,13 +3321,20 @@ export default class GameScene extends Phaser.Scene {
       px.lastX=e.gfx.x; px.lastY=e.gfx.y;
       const speed=Math.hypot(dx,dy)/dt;
       px.vx=Phaser.Math.Linear(px.vx,dx/dt,0.25);
-      if(px.vx>RUN_FACING_DEADZONE) px.facing=1; else if(px.vx<-RUN_FACING_DEADZONE) px.facing=-1;
+      px.vy=Phaser.Math.Linear(px.vy,dy/dt,0.25);
       let frame='idle';
       if(speed>RUN_ANIM_MIN_SPEED){
         px.phase=(px.phase+speed*dt/RUN_STRIDE_PX)%RUN_CYCLE.length;
         frame=RUN_CYCLE[Math.floor(px.phase)];
       } else px.phase=0;
-      if(frame!==px.frame){ px.base.setFrame(frame); for(const k in px.kit) px.kit[k].setFrame(frame); px.hair.setFrame(frame); px.frame=frame; }
+      // Eight ways, as in the games: the way they're running, or, standing,
+      // towards the ball.
+      let fx=px.vx, fy=px.vy;
+      // (_ballLast: where the ball was last drawn, on host and guest alike.)
+      if(Math.hypot(fx,fy)<RUN_FACING_DEADZONE){ const bp=this._ballLast; fx=bp?bp.x-e.gfx.x:0; fy=bp?bp.y-e.gfx.y:1; }
+      if(fx||fy){ const v=GameScene._view8(fx,fy); px.dir=v.dir; px.facing=v.flip?-1:1; }
+      const key=playerFrame(px.dir,frame);
+      if(key!==px.frameKey){ px.base.setFrame(key); for(const k in px.kit) px.kit[k].setFrame(key); px.hair.setFrame(key); px.frame=frame; px.frameKey=key; }
       if(e.gfx.scaleX!==px.facing) e.gfx.scaleX=px.facing;
       // Lower on the pitch is drawn in front.
       e.gfx.setDepth(5+e.gfx.y*0.00001);
@@ -3310,6 +3359,7 @@ export default class GameScene extends Phaser.Scene {
     this.formation.A=payloadA.formation||DEFAULT_FORMATION;
     this.formation.B=payloadB.formation||DEFAULT_FORMATION;
     this._assignKits(payloadA,payloadB);
+    this._applyField(payloadA.field);
     this.teamA=this._buildTeam('A',payloadA.starterIds,true);
     this.teamB=this._buildTeam('B',payloadB.starterIds,true);
     this.benchA=(payloadA.benchIds||[]).filter(id=>getPlayerById(id));
@@ -3339,6 +3389,7 @@ export default class GameScene extends Phaser.Scene {
     this.formation.A=this.remoteSquadPayload.formation||DEFAULT_FORMATION;
     this.formation.B=this.mySquadPayload.formation||DEFAULT_FORMATION;
     this._assignKits(this.remoteSquadPayload,this.mySquadPayload);
+    this._applyField(this.remoteSquadPayload.field);
     this.teamA=this._buildTeam('A',this.remoteSquadPayload.starterIds,false);
     this.teamB=this._buildTeam('B',this.mySquadPayload.starterIds,false);
     this.benchA=this.remoteSquadPayload.benchIds||[]; this.benchB=this.mySquadPayload.benchIds||[];
