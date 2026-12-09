@@ -4,6 +4,21 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## No more room codes; "Solo" without "(vs AI)"
+- **Rooms only for Multiplayer.** Since multiplayer works by name, the game
+  no longer joins a random room on load.
+  - No `?room=` in the URL; old links' `?room=` is dropped.
+  - No "Room: XXXX" tag.
+  - No connection at all for Solo, tournaments and stories: they run on
+    `offlineNet()` (`src/network/network.js`), a stand-in that never
+    connects.
+  - Picking Multiplayer and typing your rival's name joins the pair's room
+    as before (`roomForPair`), and the tag shows "vs Name#1234".
+- **"🤖 Solo"** on the mode button and the match badge; "vs AI" goes
+  without saying.
+- Tests: `networking.spec.js` (no room on load; the Trystero id test now
+  starts a Multiplayer).
+
 ## The Teams panel is a drawer from the right
 - Fix: picking another team now renames the squad too (it used to keep
   the first team's name). A name you typed yourself is never replaced.

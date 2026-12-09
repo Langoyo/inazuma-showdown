@@ -762,7 +762,8 @@
   </style>
 </head>
 <body>
-  <div id="room-ui">Room: <span id="room-code">-</span></div>
+  <!-- Online only: who you're playing ("vs Name#1234"). -->
+  <div id="room-ui" style="display:none"><span id="room-code">-</span></div>
   <div id="scoreboard">
     <div class="score-row">
       <span class="team-name" id="score-name-a"></span>
@@ -773,7 +774,7 @@
     </div>
     <div class="clock" id="match-clock">1st half — 3:00</div>
   </div>
-  <div id="mode-badge">🤖 Solo (vs AI)</div>
+  <div id="mode-badge">🤖 Solo</div>
 
   <!-- Explanation popup for every "ⓘ" icon in the app — see GameScene._initInfoIcons -->
   <div id="info-modal">
@@ -908,7 +909,7 @@
   <div id="mode-select-panel" class="panel-overlay" style="justify-content:center;text-align:center;">
     <h2 style="font-size:15px;">How do you want to play?</h2>
     <div style="display:flex;gap:12px;margin-bottom:22px;flex-wrap:wrap;justify-content:center;">
-      <button id="mode-solo-btn" class="nes-btn is-primary">🤖 Solo (vs AI)</button>
+      <button id="mode-solo-btn" class="nes-btn is-primary">🤖 Solo</button>
       <button id="mode-multi-btn" class="nes-btn is-warning">👥 Multiplayer</button>
       <button id="mode-tournament-btn" class="nes-btn is-success">🏆 Tournament</button>
       <button id="mode-story-btn" class="nes-btn is-error">📖 Story</button>

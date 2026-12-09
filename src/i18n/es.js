@@ -1,7 +1,6 @@
 // Interface strings: English text → Spanish (see src/i18n/index.js).
 // Player, team and supertechnique names are never translated.
 export default {
-  "🤖 Solo (vs AI)": "🤖 Solo (contra la IA)",
   "Got it": "Entendido",
   "👤 Account": "👤 Cuenta",
   "Loading…": "Cargando…",
@@ -180,7 +179,6 @@ export default {
   "You are {name}": "Eres {name}",
   "⚠ There are {n} other players in this match — close extra tabs, or check you both typed the right names.": "⚠ Hay {n} jugadores más en este partido: cierra las pestañas de sobra o comprobad que los dos escribisteis bien los nombres.",
   "waiting for {rival}": "esperando a {rival}",
-  "share code {code}": "comparte el código {code}",
   "Not connected yet": "Aún sin conexión",
   "looking for your rival… {n}s": "buscando a tu rival… {n} s",
   "Connected · you're the host": "Conectado · eres el anfitrión",
@@ -368,4 +366,5 @@ export default {
   "Team kit": "Equipación",
   "Pick the kit your team wears: any team's home or away kit, or Automatic for the kit of the team most of your XI comes from. For a plain colour, use the colour swatch.": "Elige la equipación de tu equipo: la de local o visitante de cualquier equipo, o Automático para la del equipo del que vienen más jugadores de tu once. Para un color liso, usa la muestra de color.",
   "What an XI wears on the pitch, yours on the Me tab, the AI rival's on the Rival tab. On Automatic it's the games' kit of the team most of that XI comes from. Kits… lets you pick any team's home or away kit instead, and the colour swatch gives a plain kit in that colour. The preview shows an outfield player and the keeper. If both sides end up too alike, the rival switches to its other kit, or a plain colour that stands apart. A real connected opponent always picks their own.": "Lo que lleva un once en el campo: el tuyo en la pestaña Yo, el del rival de la IA en la pestaña Rival. En Automático es la equipación de los juegos del equipo del que vienen más jugadores de ese once. Equipaciones… te deja elegir la de local o visitante de cualquier equipo, y la muestra de color da una equipación lisa de ese color. La vista previa muestra un jugador de campo y el portero. Si los dos equipos se parecen demasiado, el rival cambia a su otra equipación o a un color liso que se distinga. Un rival real conectado siempre elige la suya.",
+  "waiting for your rival": "esperando a tu rival",
 };

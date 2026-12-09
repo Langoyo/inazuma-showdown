@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { connectToRoom, getOrCreateRoomCode, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
+import { connectToRoom, offlineNet, roomForPair, rivalInRoom, normalizeName } from '../network/network.js';
 import { AccountController } from '../account/account.js';
 import { t as tr, getLanguage, setLanguage, LANGUAGES } from '../i18n/index.js';
 import { techniqueWords, rosterTechniqueNames } from '../account/guestName.js';
@@ -556,10 +556,13 @@ export default class GameScene extends Phaser.Scene {
     this.VP_H    = this.scale.height || VIEWPORT_H;
     this.scale.on('resize', gameSize=>this._onResize(gameSize));
 
-    this.roomCode=getOrCreateRoomCode();
-    document.getElementById('room-code').textContent=this.roomCode;
+    // No room until you pick Multiplayer and type your rival's name (then
+    // roomForPair, see _switchRoom): Solo, tournaments and stories never go
+    // online. Old links still carry ?room=; it means nothing now.
+    this.roomCode=null;
+    { const params=new URLSearchParams(window.location.search); if(params.has('room')){ params.delete('room'); const q=params.toString(); window.history.replaceState({},'',`${window.location.pathname}${q?`?${q}`:''}`); } }
     this.uiMode='solo'; // finalized once the mode-select panel resolves — see _applyUiMode
-    this._connectNet(this.roomCode);
+    this._connectNet(null);
 
     this._drawField();
     this.pathGfx=this.add.graphics();
@@ -776,8 +779,10 @@ export default class GameScene extends Phaser.Scene {
    *  every handler that depends on `this.net` — extracted so a manual room
    *  switch (joining a friend's code instead of your own) can redo this
    *  without duplicating it. */
+  /** Joins room `code`, or with none sets up the same handlers on an
+   *  offline stand-in that never connects (see offlineNet). */
   _connectNet(code){
-    this.net=connectToRoom(code);
+    this.net=code?connectToRoom(code):offlineNet();
     this.role=this._roleNow();
     // isHost() at this exact instant is only a guess: the WebRTC handshake
     // hasn't happened yet, so both browsers loading the page at once see
@@ -831,11 +836,9 @@ export default class GameScene extends Phaser.Scene {
     // Not awaited: the new room is joined at once, so nothing that runs
     // right after (the editor opening, its status line) sees the old one.
     try{ this.net.room.leave()?.catch?.(()=>{}); }catch{}
-    const params=new URLSearchParams(window.location.search);
-    params.set('room',newCode);
-    window.history.replaceState({},'',`${window.location.pathname}?${params}`);
     this.roomCode=newCode;
     document.getElementById('room-code').textContent=label;
+    document.getElementById('room-ui').style.display='block';
     this._connectNet(newCode);
   }
 
@@ -1124,7 +1127,7 @@ export default class GameScene extends Phaser.Scene {
       // matches, so the fixture/step being played says what this match is.
       :(this._tournamentPendingFixture||this.uiMode==='tournament')?`${tr('🏆 Tournament')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
       :(this._storyPending||this.uiMode==='story')?`${tr('📖 Story')} · ${tr(AI_LEVEL_LABEL[this.aiLevel]||'')}`
-      :tr('🤖 Solo (vs AI)');
+      :tr('🤖 Solo');
     if(badge.textContent!==text) badge.textContent=text;
     badge.classList.toggle('is-multi',multi);
   }
@@ -2898,7 +2901,7 @@ export default class GameScene extends Phaser.Scene {
       // until the rival turns up or the editor is left.
       const secs=this.net.searchingFor?.();
       // Who and "you are…" are in the banner above (_renderRivalBanner).
-      const who=rival?tr('waiting for {rival}',{rival}):tr('share code {code}',{code:this.roomCode});
+      const who=rival?tr('waiting for {rival}',{rival}):tr('waiting for your rival');
       text=`${tr('Not connected yet')} — ${who}`+(secs!=null?` · ${tr('looking for your rival… {n}s',{n:secs})}`:'');
       if(!this._netStatusTick) this._netStatusTick=setTimeout(()=>{ this._netStatusTick=null; this._renderNetStatus(); },1000);
     }
