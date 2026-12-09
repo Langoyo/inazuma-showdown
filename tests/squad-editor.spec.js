@@ -192,12 +192,13 @@ test.describe('team color selector', () => {
     expect(await page.evaluate(() => window.__scene.myTeamColor)).toBe(back.derived);
   });
 
-  test('leaving it untouched still falls back to the auto-derived squad color', async ({ page }) => {
+  test("leaving it untouched wears the main team's kit (or its colour when that team's kit isn't known)", async ({ page }) => {
     await waitForRosterLoaded(page);
     await page.click('#pitch-randomize-btn');
-    const expectedColor = await page.evaluate(() => {
+    const expected = await page.evaluate(() => {
       const s = window.__scene;
-      return s._css3(s._squadColor(s.squadSlots.filter(Boolean), 0x3399ff));
+      const c = s._squadKitChoice({ starterIds: s.squadSlots.filter(Boolean) }, 0x3399ff);
+      return c.kits ? [s._css3(c.kits.home.shirt), s._css3(c.kits.away.shirt)] : [s._css3(c.plain)];
     });
     await page.click('#confirm-squad-btn');
     await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
@@ -206,7 +207,7 @@ test.describe('team color selector', () => {
       const s = window.__scene;
       return { role: s.role, teamColor: s._css3(s.role === 'A' ? s.teamColorA : s.teamColorB) };
     });
-    expect(info.teamColor).toBe(expectedColor);
+    expect(expected).toContain(info.teamColor);
   });
 });
 

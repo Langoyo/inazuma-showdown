@@ -1,0 +1,115 @@
+import { test, expect } from '@playwright/test';
+import { waitForRosterLoaded } from './helpers.js';
+
+// Squad of one team's players for either side, picked through the Teams panel.
+async function pickTeam(page, query, side = 'me') {
+  if (side === 'rival') await page.click('#squad-side-tabs [data-side="rival"]');
+  await page.click('#teams-tab-btn');
+  await page.fill('#teams-search', query);
+  await page.locator('.team-tile').first().click();
+  if (side === 'rival') await page.click('#squad-side-tabs [data-side="me"]');
+}
+const start = async (page) => {
+  await page.click('#confirm-squad-btn');
+  await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
+};
+
+test.describe('kits and emblems', () => {
+  test('the Teams panel lists teams with emblems first; picking one loads its players, name and emblem', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await page.click('#teams-tab-btn');
+    await expect(page.locator('#teams-panel')).toBeVisible();
+    const first = page.locator('.team-tile').first();
+    await expect(first.locator('img.tile-emblem')).toHaveCount(1);
+    await page.fill('#teams-search', 'raimon');
+    const names = await page.locator('.team-tile .tile-name').allTextContents();
+    expect(names.length).toBeGreaterThan(0);
+    expect(names.every((n) => n.toLowerCase().includes('raimon'))).toBe(true);
+    await page.locator('.team-tile', { hasText: /^Raimon/ }).first().click();
+    await expect(page.locator('#teams-panel')).toBeHidden();
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const ids = s.squadSlots.filter(Boolean);
+      return { n: ids.length, team: s._squadTeam(ids)?.team, name: document.getElementById('squad-team-name').value, emblem: document.getElementById('squad-emblem-img').getAttribute('src') };
+    });
+    expect(r.n).toBe(11);
+    expect(r.team).toBe('Raimon');
+    expect(r.name).toBe('Raimon');
+    expect(r.emblem).toBe('/emblems/raimon.webp');
+  });
+
+  test("a team with known kits plays in its home kit, and the rival switches to away when they'd look alike", async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    await pickTeam(page, 'raimon', 'rival');
+    await start(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const home = s._squadKitChoice(s.mySquadPayload ?? { starterIds: s.squadSlots.filter(Boolean) }).kits;
+      return { a: s.kitA.kind, b: s.kitB.kind, shirtA: s.kitA.field.shirt, homeShirt: home.home.shirt, awayShirt: home.away.shirt, shirtB: s.kitB.field.shirt, colorA: s.teamColorA };
+    });
+    expect(r.a).toBe('home');
+    expect(r.b).toBe('away');
+    expect(r.shirtA).toBe(r.homeShirt);
+    expect(r.shirtB).toBe(r.awayShirt);
+    expect(r.colorA).toBe(r.shirtA); // name plates and duel cards follow the shirt
+  });
+
+  test('a colour picked by hand gives a plain kit in that colour', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    await page.fill('#my-team-color', '#00ff00');
+    await page.dispatchEvent('#my-team-color', 'input');
+    await start(page);
+    const k = await page.evaluate(() => window.__scene.kitA);
+    expect(k.kind).toBe('plain');
+    expect(k.field).toEqual({ shirt: 0x00ff00, sleeves: 0x00ff00, shorts: 0x2b2d42, socks: 0x00ff00 });
+  });
+
+  test('emblems show on the scoreboard and in the full-time report; a picked emblem wins over the automatic one', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    // Pick another team's emblem for our side.
+    await page.click('#squad-emblem-btn');
+    await expect(page.locator('#teams-title')).toHaveText('🛡 Team emblem');
+    await page.fill('#teams-search', 'zeus');
+    await page.locator('.team-tile', { hasText: /^Zeus/ }).first().click();
+    await expect(page.locator('#squad-emblem-img')).toHaveAttribute('src', /zeus/);
+    await pickTeam(page, 'orpheus', 'rival');
+    await start(page);
+    await expect(page.locator('#score-emblem-a')).toHaveAttribute('src', /zeus/);
+    await expect(page.locator('#score-emblem-b')).toHaveAttribute('src', '/emblems/orpheus.webp');
+    await expect(page.locator('#score-emblem-a')).toBeVisible();
+    // Full time: both emblems beside the team names.
+    await page.evaluate(() => { const s = window.__scene; s.matchClock.secondsRemaining = 0; s.matchClock.half = 2; s.matchClock.ended = true; s._renderClock(s.matchClock); });
+    await expect(page.locator('#fulltime-report .ft-team img')).toHaveCount(2);
+    // Back to Automatic: the emblem follows the team again.
+  });
+
+  test('Automatic emblem follows the team; a team without an emblem shows none', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const raimon = s.rosterAll.filter((p) => p.team === 'Raimon' && p.game === 'IE1').slice(0, 11).map((p) => p.id);
+      return { auto: s._payloadEmblem({ starterIds: raimon }), picked: s._payloadEmblem({ starterIds: raimon, emblem: 'Zeus' }), none: s._payloadEmblem({ starterIds: [] }) };
+    });
+    expect(r).toEqual({ auto: '/emblems/raimon.webp', picked: '/emblems/zeus.webp', none: null });
+  });
+
+  test('the PT and stamina indicator turns orange, then red, as they run down', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene, out = [];
+      for (const [sp, sta] of [[100, 150], [50, 60], [10, 20]]) {
+        s._paintHUD(sp, 100, sta, 150);
+        out.push([document.getElementById('sp-value').className, document.getElementById('stamina-value').className, document.getElementById('sp-meter').style.width]);
+      }
+      return out;
+    });
+    expect(r).toEqual([
+      ['lvl-high', 'lvl-high', '100%'],
+      ['lvl-mid', 'lvl-mid', '50%'],
+      ['lvl-low', 'lvl-low', '10%'],
+    ]);
+  });
+});

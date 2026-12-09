@@ -142,7 +142,7 @@ test.describe('live-match sprites are pixel footballers, not portraits', () => {
       const all = [...s.teamA, ...s.teamB];
       return {
         containers: all.every((e) => e.gfx && e.gfx.type === 'Container' && e.gfx.px),
-        layers: all.every((e) => e.gfx.px.base.texture.key.startsWith('px-pl-') && e.gfx.px.kit.texture.key === 'px-pl-kit' && e.gfx.px.hair.texture.key === 'px-pl-hair'),
+        layers: all.every((e) => e.gfx.px.base.texture.key.startsWith('px-pl-') && e.gfx.px.kit.shirt.texture.key === 'px-pl-shirt' && e.gfx.px.kit.shorts.texture.key === 'px-pl-shorts' && e.gfx.px.hair.texture.key === 'px-pl-hair'),
         // No portrait (player_images) texture is drawn on the pitch.
         noPortraits: all.every((e) => e.gfx.list.every((c) => !String(c.texture?.key || '').includes('player_images'))),
       };

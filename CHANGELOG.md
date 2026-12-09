@@ -4,6 +4,45 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Real team kits, team emblems, a Teams picker, and a coloured PT/stamina indicator
+- **Team kits from the games.** Players now wear their team's actual kit:
+  shirt, sleeves, shorts and socks each in their own colour, and keepers in
+  their own goalkeeper kit.
+  - **How the sprite works:** it's split into separately tinted layers
+    (`src/gfx/pixelArt.js`: shirt, sleeves, shorts, socks).
+  - **Where the colours come from:** `src/data/kits.json` holds home, away
+    and both keeper kits for 95 teams. They were read off the Inazuma Eleven
+    Wiki's Victory Road uniform previews (the saved "List of uniforms"
+    page). Each figure is found against the background; the home shirt
+    colour comes from the kit's icon, and the away kit is read at the same
+    rows (same model, same pose).
+  - **Which kit a squad wears:** the kits of the team most of its starting
+    XI comes from. Side A wears home; side B wears home too, unless it would
+    look like A's, then away, or a contrasting plain kit if that's close as
+    well.
+  - **Fallbacks:** a colour picked by hand, or a team whose kits aren't
+    known, gives a plain kit in that colour, as before.
+- **Team emblems** (`public/emblems/`, `src/data/emblems.json`: 96 teams,
+  from the wiki's Victory Road emblem category).
+  - They show beside the team names on the scoreboard and in the full-time
+    report.
+  - A squad wears the emblem of its main team automatically. The new 🛡
+    button beside the team name lets you pick any emblem instead, or go back
+    to Automatic. The picked emblem travels with your squad, so your
+    opponent sees it too.
+- **🛡 Teams**, next to Formation and Browse Players: every team that can
+  field an XI, those with an emblem first, with a search box. Picking one
+  loads its best XI into your squad (or the rival's, on the Rival tab),
+  with its kit and emblem; an empty team name takes the team's.
+- **The PT and stamina indicator is coloured by level:** green when full
+  or nearly, orange from 60% down, red below 30%. Each value has a small
+  bar under it.
+- Tests: `kits.spec.js` (the Teams panel, home kit and switching to away
+  on a clash, a picked colour giving a plain kit, emblems on the
+  scoreboard and in the report, a picked emblem, the indicator's
+  colours); `pixel-art.spec.js` and `player-images.spec.js` now check the
+  four kit layers.
+
 ## Browse Players fits the screen
 - **No scrolling to reach the page buttons.** A page used to be 30
   players, so ◂ Prev / Next ▸ sat far below the screen. Each page now

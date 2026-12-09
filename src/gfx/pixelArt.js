@@ -10,11 +10,16 @@
 export const ART_SCALE = 2;
 
 // ---- footballer ------------------------------------------------------------
-// 12×16, facing right (flipped for left). The three layers come from the
-// same maps so they always line up:
-//   base — outline, skin, eyes, shorts, boots (drawn as is)
-//   kit  — jersey and socks, white, tinted with the team colour
-//   hair — white, tinted with each player's own hair colour
+// 12×16, facing right (flipped for left). The layers come from the same
+// maps so they always line up:
+//   base    — outline, skin, eyes, boots (drawn as is)
+//   shirt   — the jersey's body (k/K above the shorts)
+//   sleeves — the upper arms (s in the two rows below the head)
+//   shorts  — w
+//   socks   — k/K on the legs
+//   hair    — white, tinted with each player's own hair colour
+// Every kit layer is white with shading, tinted per team kit (see
+// src/data/kits.json and GameScene._paintPlayer).
 // k/K and h/H are the light and shaded halves of the tinted parts.
 export const PLAYER_W = 12, PLAYER_H = 16;
 export const PLAYER_FRAMES = ['idle', 'run1', 'run2', 'run3'];
@@ -78,7 +83,8 @@ const BASE_PAL = {
 const TINT_PAL = { k: '#ffffff', K: '#b4b4b4', h: '#ffffff', H: '#a8a8a8' };
 
 export const TEX = {
-  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plKit: 'px-pl-kit', plHair: 'px-pl-hair',
+  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair',
+  plShirt: 'px-pl-shirt', plSleeves: 'px-pl-sleeves', plShorts: 'px-pl-shorts', plSocks: 'px-pl-socks',
   ball: 'px-ball', shadow: 'px-shadow', ring: 'px-ring', ellipse: 'px-ellipse', arrow: 'px-arrow',
   drop: 'px-drop', pitch: 'px-pitch',
 };
@@ -101,11 +107,22 @@ function sheet(scene, key, frames, pick) {
   tex.refresh();
 }
 
+// Rows of the body below the head: the first two hold the sleeves (the arm
+// pixels there), the jersey runs down to the shorts, the socks are below.
+const SLEEVE_ROWS = 2, JERSEY_ROWS = 4;
+const isSleeve = (c, y) => c === 's' && y >= HEAD.length && y < HEAD.length + SLEEVE_ROWS;
+const isJersey = (c, y) => (c === 'k' || c === 'K') && y < HEAD.length + JERSEY_ROWS;
+const isSock = (c, y) => (c === 'k' || c === 'K') && y >= HEAD.length + JERSEY_ROWS;
+
 function makePlayers(scene) {
-  sheet(scene, TEX.plBase, PLAYER_MAPS, (c) => BASE_PAL[c] || null);
-  // Keepers: the same body with gloves on (hands are the skin pixels below the head).
-  sheet(scene, TEX.plKeeper, PLAYER_MAPS, (c, y) => (c === 's' && y >= HEAD.length ? BASE_PAL.g : BASE_PAL[c] || null));
-  sheet(scene, TEX.plKit, PLAYER_MAPS, (c) => (c === 'k' || c === 'K' ? TINT_PAL[c] : null));
+  const base = (c, y) => (isSleeve(c, y) || c === 'w' || c === 'k' || c === 'K' ? null : BASE_PAL[c] || null);
+  sheet(scene, TEX.plBase, PLAYER_MAPS, base);
+  // Keepers: the same body with gloves on (the hands below the sleeves).
+  sheet(scene, TEX.plKeeper, PLAYER_MAPS, (c, y) => (c === 's' && y >= HEAD.length + SLEEVE_ROWS ? BASE_PAL.g : base(c, y)));
+  sheet(scene, TEX.plShirt, PLAYER_MAPS, (c, y) => (isJersey(c, y) ? TINT_PAL[c] : null));
+  sheet(scene, TEX.plSleeves, PLAYER_MAPS, (c, y) => (isSleeve(c, y) ? TINT_PAL.k : null));
+  sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' ? TINT_PAL.k : null));
+  sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? TINT_PAL.k : null));
   sheet(scene, TEX.plHair, PLAYER_MAPS, (c) => (c === 'h' || c === 'H' ? TINT_PAL[c] : null));
 }
 

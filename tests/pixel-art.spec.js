@@ -21,27 +21,27 @@ test.describe('pixel art', () => {
     await match(page);
     const r = await page.evaluate(() => {
       const s = window.__scene, t = s.textures;
-      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-kit', 'px-pl-hair', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
+      const keys = ['px-pl-base', 'px-pl-keeper', 'px-pl-shirt', 'px-pl-sleeves', 'px-pl-shorts', 'px-pl-socks', 'px-pl-hair', 'px-ball', 'px-shadow', 'px-ring', 'px-ellipse', 'px-arrow', 'px-pitch'];
       return {
         pixelArt: s.game.config.pixelArt === true && s.game.config.antialias === false,
         missing: keys.filter((k) => !t.exists(k)),
-        playerFrames: ['idle', 'run1', 'run2', 'run3'].every((f) => t.get('px-pl-base').has(f) && t.get('px-pl-kit').has(f) && t.get('px-pl-hair').has(f)),
+        playerFrames: ['idle', 'run1', 'run2', 'run3'].every((f) => t.get('px-pl-base').has(f) && ['shirt', 'sleeves', 'shorts', 'socks'].every((k) => t.get(`px-pl-${k}`).has(f)) && t.get('px-pl-hair').has(f)),
         ballFrames: ['b0', 'b1', 'b2', 'b3'].every((f) => t.get('px-ball').has(f)),
       };
     });
     expect(r).toEqual({ pixelArt: true, missing: [], playerFrames: true, ballFrames: true });
   });
 
-  test('kits wear the team colour, keepers a darker shade with gloves on', async ({ page }) => {
+  test("kits wear the team's kit part by part, keepers their own kit with gloves on", async ({ page }) => {
     await match(page);
     const r = await page.evaluate(() => {
       const s = window.__scene;
-      const lum = (c) => ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255);
       const outfield = s.teamA.filter((e) => e.id !== s.gkIdA && !s._isStunned(e.id, s.time.now));
       const gk = s.teamA.find((e) => e.id === s.gkIdA);
+      const wears = (e, k) => ['shirt', 'sleeves', 'shorts', 'socks'].every((part) => e.gfx.px.kit[part].tintTopLeft === k[part]);
       return {
-        outfield: outfield.every((e) => e.gfx.px.kit.tintTopLeft === s.teamColorA),
-        gkDarker: lum(gk.gfx.px.kit.tintTopLeft) < lum(s.teamColorA) || s.teamColorA === 0,
+        outfield: outfield.every((e) => wears(e, s.kitA.field)) && s.teamColorA === s.kitA.field.shirt,
+        gkDarker: wears(gk, s.kitA.gk),
         gkGloves: gk.gfx.px.base.texture.key === 'px-pl-keeper',
         othersNoGloves: outfield.every((e) => e.gfx.px.base.texture.key === 'px-pl-base'),
       };
@@ -94,7 +94,7 @@ test.describe('pixel art', () => {
     const r = await page.evaluate(() => {
       const s = window.__scene;
       return {
-        grey: s.teamB[4].gfx.px.kit.tintTopLeft === 0x8a8a8a,
+        grey: s.teamB[4].gfx.px.kit.shirt.tintTopLeft === 0x8a8a8a && s.teamB[4].gfx.px.kit.socks.tintTopLeft === 0x8a8a8a,
         ringsA: s.teamA.filter((e) => e.gfx.px.ring.visible).map((e) => e.id),
         ringsB: s.teamB.filter((e) => e.gfx.px.ring.visible).map((e) => e.id),
         activeA: s.activeIdA, activeB: s.activeIdB,

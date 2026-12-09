@@ -20,6 +20,7 @@
       --red: #ff4444;    --red-shadow: #b32e2e;
       --gold: #ffd966;   --gold-shadow: #c9a13a;
       --green: #7ed957;  --green-shadow: #4a9e2e;
+      --orange: #ffa23a;
       --grey: #8b98a1;   --grey-shadow: #5c666d;
     }
     /* nes.css (imported in main.js) ships its own global
@@ -87,8 +88,11 @@
     #scoreboard {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
       background: var(--panel); padding: 6px 18px; border: 3px solid #000; text-align: center;
+      /* Centred with left:50% its width would be capped at half the screen;
+         size it to its content instead (names, emblems, score). */
+      width: max-content; max-width: calc(100vw - 16px);
     }
-    #scoreboard .score-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+    #scoreboard .score-row { display: flex; align-items: center; justify-content: center; gap: 8px; }
     #scoreboard .team-name {
       font-size: 11px; max-width: 90px; overflow: hidden; text-overflow: ellipsis;
       white-space: nowrap; opacity: 0.9;
@@ -96,15 +100,31 @@
     #scoreboard .team-name:empty { display: none; }
     #scoreboard .team-name#score-name-a { text-align: right; }
     #scoreboard .team-name#score-name-b { text-align: left; }
-    #scoreboard .score { font-family: 'Jersey 10','Silkscreen',monospace; font-size: 26px; letter-spacing: 2px; }
-    @media (max-width: 480px) { #scoreboard .team-name { max-width: 56px; font-size: 10px; } }
+    #scoreboard .score { font-family: 'Jersey 10','Silkscreen',monospace; font-size: 26px; letter-spacing: 2px; white-space: nowrap; }
+    @media (max-width: 480px) {
+      #scoreboard { padding: 5px 10px; }
+      #scoreboard .score-row { gap: 5px; }
+      #scoreboard .team-name { max-width: 56px; font-size: 10px; }
+      .score-emblem { width: 22px; height: 17px; }
+    }
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
     #sp-bar-wrap {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
       background: var(--panel); padding: 7px 16px;
       font-size: 15px; font-weight: bold; border: 3px solid #000;
     }
-    #stamina-value.low { color: var(--red); }
+    /* PT and stamina, coloured by how much is left: green when full or
+       nearly, orange from about half, red when low (_paintHUD). */
+    #sp-bar-wrap { display: flex; gap: 14px; align-items: flex-start; }
+    .hud-stat { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; white-space: nowrap; }
+    .hud-meter { display: block; height: 5px; background: #000; border: 1px solid #000; }
+    .hud-meter i { display: block; height: 100%; width: 100%; transition: width .25s linear, background-color .25s; }
+    #sp-value.lvl-high, #stamina-value.lvl-high { color: var(--green); }
+    #sp-value.lvl-mid, #stamina-value.lvl-mid { color: var(--orange); }
+    #sp-value.lvl-low, #stamina-value.lvl-low { color: var(--red); }
+    .hud-meter i.lvl-high { background: var(--green); }
+    .hud-meter i.lvl-mid { background: var(--orange); }
+    .hud-meter i.lvl-low { background: var(--red); }
     #game-container { width: 100vw; height: 100vh; }
 
     /* ------------------------------------------------------------------ Confrontation */
@@ -223,6 +243,37 @@
     #wasd-w { grid-area: w; } #wasd-a { grid-area: a; }
     #wasd-s { grid-area: s; } #wasd-d { grid-area: d; }
     /* Player stat popup */
+    /* ---- team emblems: scoreboard, full-time report, editor, Teams panel */
+    .score-emblem { width: 26px; height: 20px; object-fit: contain; image-rendering: auto; flex: 0 0 auto; }
+    .ft-team img { width: 22px; height: 17px; object-fit: contain; vertical-align: middle; margin-right: 4px; }
+    #squad-name-row { display: flex; gap: 6px; align-items: stretch; }
+    #squad-emblem-btn { flex: 0 0 auto; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 2px 6px; }
+    #squad-emblem-img { width: 30px; height: 23px; object-fit: contain; }
+    #teams-panel {
+      position: fixed; inset: 0; z-index: 46; background: rgba(0,0,0,0.65);
+      display: none; align-items: center; justify-content: center; padding: 12px;
+    }
+    #teams-panel .teams-card {
+      background: var(--panel); border: 4px solid #000; padding: 12px; width: 100%; max-width: 640px;
+      max-height: 92vh; display: flex; flex-direction: column; gap: 8px;
+    }
+    .teams-head { display: flex; align-items: center; justify-content: space-between; }
+    .teams-head h2 { margin: 0; font-size: 14px; }
+    .teams-hint { font-size: 11px; opacity: 0.75; }
+    #teams-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px;
+      overflow-y: auto; min-height: 0; padding-right: 2px;
+    }
+    .team-tile {
+      display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 4px;
+      background: var(--panel-2); border: 2px solid transparent; cursor: pointer; font-size: 10px;
+      text-align: center; color: var(--white); line-height: 1.25; min-width: 0;
+    }
+    .team-tile:hover, .team-tile.selected { border-color: var(--gold); }
+    .team-tile .tile-emblem { width: 44px; height: 34px; object-fit: contain; }
+    .team-tile .tile-kit { width: 44px; height: 34px; display: flex; align-items: center; justify-content: center; font-weight: bold; font-size: 13px; border: 2px solid #000; }
+    .team-tile .tile-name { overflow-wrap: anywhere; }
+    .team-tile .tile-meta { opacity: 0.65; font-size: 9px; }
     #player-stat-panel {
       position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%); z-index: 35;
       background: var(--panel); border: 4px solid var(--blue);
@@ -685,7 +736,9 @@
   <div id="scoreboard">
     <div class="score-row">
       <span class="team-name" id="score-name-a"></span>
+      <img class="score-emblem" id="score-emblem-a" alt="" hidden />
       <div class="score">0 - 0</div>
+      <img class="score-emblem" id="score-emblem-b" alt="" hidden />
       <span class="team-name" id="score-name-b"></span>
     </div>
     <div class="clock" id="match-clock">1st half — 3:00</div>
@@ -743,7 +796,10 @@
   </div>
   <div id="pause-wait-banner" style="display:none;"></div>
   <div id="game-container"></div>
-  <div id="sp-bar-wrap">PT: <span id="sp-value">100/100</span> &nbsp;·&nbsp; STA: <span id="stamina-value">100%</span></div>
+  <div id="sp-bar-wrap">
+    <span class="hud-stat">PT: <span id="sp-value" class="lvl-high">100/100</span><span class="hud-meter"><i id="sp-meter" class="lvl-high"></i></span></span>
+    <span class="hud-stat">STA: <span id="stamina-value" class="lvl-high">100%</span><span class="hud-meter"><i id="stamina-meter" class="lvl-high"></i></span></span>
+  </div>
 
   <!-- Result banner (shown after every confrontation resolves) -->
   <div id="confrontation-result">
@@ -880,6 +936,7 @@
     <div id="squad-view-tabs">
       <button class="view-tab nes-btn is-warning section-toggle" data-view="formation">📋 Formation</button>
       <button class="view-tab nes-btn is-warning section-toggle" data-view="players">🔍 Browse Players</button>
+      <button id="teams-tab-btn" class="nes-btn is-warning section-toggle" type="button">🛡 Teams</button>
     </div>
     <div id="squad-columns">
     <div class="squad-column">
@@ -979,6 +1036,7 @@
       <!-- Team name: shown on the scoreboard and used to name the squad when
            it's saved to the profile below. -->
       <div id="squad-name-row">
+        <button id="squad-emblem-btn" class="nes-btn is-compact" type="button" title="Team emblem"><img id="squad-emblem-img" alt="" hidden /><span id="squad-emblem-none">🛡</span></button>
         <input id="squad-team-name" type="text" class="pixel-select" placeholder="Team name (optional)" />
       </div>
 
@@ -1113,6 +1171,19 @@
 
   <!-- Player stat panel (shown on tap in squad editor / sub panel) -->
   <div id="player-stat-panel"></div>
+  <!-- The game's teams with their emblems (src/data/kits.js): pick one to
+       load its squad and kit (mode "team"), or to wear its emblem ("emblem"). -->
+  <div id="teams-panel">
+    <div class="teams-card">
+      <div class="teams-head">
+        <h2 id="teams-title">🛡 Teams</h2>
+        <button id="teams-close" class="nes-btn is-compact" type="button" title="Close">×</button>
+      </div>
+      <input id="teams-search" type="text" class="pixel-select" placeholder="Search team..." />
+      <div id="teams-hint" class="teams-hint"></div>
+      <div id="teams-grid"></div>
+    </div>
+  </div>
 
   <!-- Confirmed by diagnostics (added here for exactly this): Trystero's
        rtcConfig option (src/network/network.js) never actually reaches a

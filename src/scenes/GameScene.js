@@ -15,6 +15,7 @@ import { STORY_RUNS, STORY_MIN_PLAYERS, getStoryRun, startStory, recordStoryResu
 import { playKick, playPass, playGoal, playWhistle, playGkSave, isSfxEnabled, setSfxEnabled } from '../audio/sfx.js';
 import { ensurePixelTextures, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade } from '../gfx/pixelArt.js';
 import { hairColorFor, DEFAULT_HAIR } from '../gfx/hairColor.js';
+import { teamKits, teamEmblem, plainKit, plainKeeperKit, allEmblems, emblemByKey } from '../data/kits.js';
 // ─── Constants ────────────────────────────────────────────────────────────
 // The logical field is big — the VIEWPORT (what the canvas shows) is smaller.
 // Scroll is handled by moving the Phaser camera over the world.
@@ -35,6 +36,9 @@ const GOAL_DEPTH        = 90;
 // The last rival name typed in the multiplayer panel, so a reload (every
 // match ends in one) doesn't make you type it again.
 const LAST_RIVAL_KEY='inazuma-clone:last-rival:v1';
+// PT / stamina indicator colours (_paintHUD): green at or above MID of the
+// maximum, orange at or above LOW, red below.
+const HUD_LEVEL_MID=0.6, HUD_LEVEL_LOW=0.3;
 const RESUME_KEY = 'inazuma-clone:resume:v1';
 const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const WAYPOINT_RADIUS   = 20;
@@ -513,6 +517,10 @@ const GAME_FALLBACK = {
 function hexToInt(h){ const n=parseInt((h||'').replace('#',''),16); return isNaN(n)?null:n; }
 
 /** Guarantee two colors are visually distinct (≥100 luminance distance). */
+/** Two colours this close (summed RGB difference) read as the same kit. */
+const KIT_CLASH_DIST=100;
+const STUNNED_KIT={shirt:0x8a8a8a,sleeves:0x8a8a8a,shorts:0x6a6a6a,socks:0x8a8a8a};
+function colorDist(a,b){ return Math.abs(((a>>16)&255)-((b>>16)&255))+Math.abs(((a>>8)&255)-((b>>8)&255))+Math.abs((a&255)-(b&255)); }
 function distinctColor(baseColor, takenColor){
   const OPTIONS=[0x3399ff,0xff4444,0x44cc55,0xffdd00,0xcc44ff,0xff8800,0x00cccc,0xff6699];
   function dist(a,b){
@@ -1257,10 +1265,115 @@ export default class GameScene extends Phaser.Scene {
     auto.checked=picked==null;
     if(picked==null) swatch.value=this._css3(this._squadColor(this._edSlots().filter(Boolean),rival?0xff4444:0x3399ff));
     else swatch.value=picked;
+    this._syncEmblemUI();
   }
   /** The picked kit color of whichever side the editor is showing (null = automatic). */
   _edColor(){ return this.editSide==='rival'?this.rivalTeamColor:this.myTeamColor; }
+  _edEmblem(){ return this.editSide==='rival'?this.rivalEmblem:this.myEmblem; }
+  _edSetEmblem(key){ if(this.editSide==='rival') this.rivalEmblem=key; else this.myEmblem=key; this._syncEmblemUI(); }
+  /** The editor's emblem button: the emblem picked for the side on screen,
+   *  or (Automatic) the one of the team most of its XI comes from. */
+  _syncEmblemUI(){
+    const img=document.getElementById('squad-emblem-img'); if(!img) return;
+    const picked=emblemByKey(this._edEmblem());
+    const t=this._squadTeam(this._edSlots().filter(Boolean));
+    const url=picked||(t?teamEmblem(t.team,t.game):null);
+    if(url){ img.src=url; img.hidden=false; } else { img.removeAttribute('src'); img.hidden=true; }
+    document.getElementById('squad-emblem-none').hidden=!!url;
+    document.getElementById('squad-emblem-btn').title=tr(picked?'Team emblem (picked)':'Team emblem (automatic)');
+  }
+  // ---- Teams panel: the game's teams with their emblems ----------------
+  /** mode 'team': pick a team to load its squad (and so its kit and
+   *  emblem); mode 'emblem': pick just the emblem your side wears. */
+  _openTeamsPanel(mode){
+    this._teamsMode=mode;
+    document.getElementById('teams-title').textContent=tr(mode==='emblem'?'🛡 Team emblem':'🛡 Teams');
+    document.getElementById('teams-hint').textContent=tr(mode==='emblem'
+      ?'Pick the emblem your team wears, or Automatic to use the one of the team most of your XI comes from.'
+      :"Pick a team to load its players into your squad, with its kit and emblem.");
+    document.getElementById('teams-search').value='';
+    document.getElementById('teams-panel').style.display='flex';
+    this._renderTeamsPanel();
+  }
+  _closeTeamsPanel(){ document.getElementById('teams-panel').style.display='none'; }
+  _teamTiles(){
+    if(this._teamsMode==='emblem'){
+      return [{key:null,label:tr('Automatic'),meta:'',url:null,auto:true},
+        ...allEmblems().sort((a,b)=>a.team.localeCompare(b.team)).map(e=>({key:e.key,label:e.team,meta:e.key.includes('|')?e.key.split('|')[1]:'',url:e.url}))];
+    }
+    return this._teamEraOptions().map(o=>{
+      const {team,game}=this._parseTeamFilter(o.value);
+      const pool=this._entrantPool(o.value);
+      const g=game||pool[0]?.game;
+      const kits=teamKits(team,g);
+      return {key:o.value,label:team,meta:game||g||'',url:teamEmblem(team,g),color:kits?kits.home.shirt:this._squadColor(pool.map(p=>p.id),0x999999)};
+    }).sort((a,b)=>(!!b.url-!!a.url)||a.label.localeCompare(b.label));
+  }
+  _renderTeamsPanel(){
+    const grid=document.getElementById('teams-grid'); grid.replaceChildren();
+    const q=document.getElementById('teams-search').value.trim().toLowerCase();
+    const current=this._teamsMode==='emblem'?(this._edEmblem()||null):null;
+    for(const t of this._teamTiles()){
+      if(q&&!t.label.toLowerCase().includes(q)&&!t.meta.toLowerCase().includes(q)) continue;
+      const tile=document.createElement('button'); tile.type='button'; tile.className='team-tile'; tile.dataset.key=t.key??'';
+      if(this._teamsMode==='emblem'&&t.key===current) tile.classList.add('selected');
+      if(t.url){ const img=document.createElement('img'); img.className='tile-emblem'; img.src=t.url; img.alt=''; img.loading='lazy'; tile.appendChild(img); }
+      else{ const k=document.createElement('span'); k.className='tile-kit'; k.textContent=t.auto?'A':t.label.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase(); if(t.color!=null){ k.style.background=this._css3(t.color); const r=(t.color>>16)&255,g=(t.color>>8)&255,b=t.color&255; k.style.color=(0.299*r+0.587*g+0.114*b)/255>0.6?'#14142b':'#fff'; } tile.appendChild(k); }
+      const n=document.createElement('span'); n.className='tile-name'; n.textContent=t.label; tile.appendChild(n);
+      if(t.meta){ const m=document.createElement('span'); m.className='tile-meta'; m.textContent=t.meta; tile.appendChild(m); }
+      tile.addEventListener('click',()=>this._pickTeamTile(t));
+      grid.appendChild(tile);
+    }
+  }
+  _pickTeamTile(t){
+    if(this._teamsMode==='emblem'){ this._edSetEmblem(t.key); this._closeTeamsPanel(); return; }
+    // A team's own players, best XI by position; its kit and emblem follow
+    // automatically (the colour and emblem go back to Automatic).
+    this._fillSquadByPosition(this._entrantPool(t.key),{best:true});
+    this._edSetColor(null); this._edSetEmblem(null);
+    const nameEl=document.getElementById('squad-team-name');
+    if(this.editSide!=='rival'&&!nameEl.value.trim()) nameEl.value=t.label;
+    this._squadSel=null; this._pickPosFilter=null;
+    this._syncTeamColorUI(); this._renderPitch(); this._renderPickList();
+    this._closeTeamsPanel();
+  }
   _edSetColor(v){ if(this.editSide==='rival') this.rivalTeamColor=v; else this.myTeamColor=v; }
+  /** The team most of a squad's starting XI comes from (and its era), or null. */
+  _squadTeam(ids){
+    const counts=new Map();
+    for(const id of ids||[]){ const p=getPlayerById(id); if(!p?.team) continue; const e=counts.get(p.team)||{n:0,games:new Map()}; e.n++; e.games.set(p.game,(e.games.get(p.game)||0)+1); counts.set(p.team,e); }
+    let best=null; for(const [team,e] of counts) if(!best||e.n>best.e.n) best={team,e};
+    if(!best) return null;
+    const game=[...best.e.games].sort((a,b)=>b[1]-a[1])[0][0];
+    return {team:best.team,game};
+  }
+  /** What a squad wears: a plain kit in the colour its player picked, or
+   *  else the games' kits of the team most of its XI comes from, or else a
+   *  plain kit in that team's colour. */
+  _squadKitChoice(payload,fallback){
+    if(payload?.color){ const c=hexToInt(payload.color); if(c!=null) return {plain:c}; }
+    const t=this._squadTeam(payload?.starterIds);
+    const kits=t?teamKits(t.team,t.game):null;
+    return kits?{kits}:{plain:this._squadColor(payload?.starterIds||[],fallback)};
+  }
+  /** Both sides' kits for the match, the same on both screens (they only
+   *  depend on the two squads). A wears home; B wears home too unless it's
+   *  too close to A's, then away; if that's close as well (or B has no
+   *  away kit), a plain kit in a colour that stands apart. teamColorA/B
+   *  (name plates, duel cards…) follow the shirts. */
+  _assignKits(payloadA,payloadB){
+    const a=this._squadKitChoice(payloadA,0x3399ff), b=this._squadKitChoice(payloadB,0xff4444);
+    const wear=(c,which)=>c.kits?{field:c.kits[which],gk:c.kits[`${which}GK`]||c.kits[which],kind:which}:{field:plainKit(c.plain),gk:plainKeeperKit(c.plain,shade),kind:'plain'};
+    const A=wear(a,'home');
+    let B=wear(b,'home');
+    const near=(x,y)=>colorDist(x,y)<=KIT_CLASH_DIST;
+    if(near(A.field.shirt,B.field.shirt)){
+      if(b.kits&&!near(A.field.shirt,b.kits.away.shirt)) B=wear(b,'away');
+      else{ const c=distinctColor(B.field.shirt,A.field.shirt); B={field:plainKit(c),gk:plainKeeperKit(c,shade),kind:'plain'}; }
+    }
+    this.kitA=A; this.kitB=B;
+    this.teamColorA=A.field.shirt; this.teamColorB=B.field.shirt;
+  }
   /** A squad payload's kit color: whatever that player explicitly picked
    *  (payload.color, from the "Your team color" selector), or the usual
    *  auto-derived one if they never touched it — same fallback chain
@@ -1301,6 +1414,11 @@ export default class GameScene extends Phaser.Scene {
       });
     });
     document.getElementById('squad-filters-toggle').addEventListener('click',()=>this._toggleSquadFilters());
+    document.getElementById('teams-tab-btn').addEventListener('click',()=>this._openTeamsPanel('team'));
+    document.getElementById('squad-emblem-btn').addEventListener('click',()=>this._openTeamsPanel('emblem'));
+    document.getElementById('teams-close').addEventListener('click',()=>this._closeTeamsPanel());
+    document.getElementById('teams-panel').addEventListener('click',e=>{ if(e.target.id==='teams-panel') this._closeTeamsPanel(); });
+    document.getElementById('teams-search').addEventListener('input',()=>this._renderTeamsPanel());
     // A rotated phone or a resized window has room for a different number
     // of players per page.
     // Also whenever the list itself changes size: the editor or drawer
@@ -1777,13 +1895,27 @@ export default class GameScene extends Phaser.Scene {
       const takeAny=()=>{ for(const l of Object.values(byPos)) if(l.length) return l.pop().id; return null; };
       for(let i=0;i<slots.length;i++) if(!slots[i]) slots[i]=take(roles[i])||takeAny();
     }
-    return {starterIds:slots.filter(Boolean),benchIds:[...this.rivalBenchIds],formation:this.rivalFormation,color:this.rivalTeamColor,name:this._rivalName||tr('Rival')};
+    return {starterIds:slots.filter(Boolean),benchIds:[...this.rivalBenchIds],formation:this.rivalFormation,color:this.rivalTeamColor,emblem:this.rivalEmblem||null,name:this._rivalName||tr('Rival')};
   }
   /** The name shown beside your goals on the scoreboard: the squad editor's
    *  team-name field, falling back to the profile's player name. */
   _myTeamName(){
     const typed=document.getElementById('squad-team-name').value.trim();
     return (typed||this.account?.name()||this._readProfile().playerName||'').slice(0,24);
+  }
+  /** A squad's emblem: the one its player picked, or the emblem of the team
+   *  most of its XI comes from (null when that team has none). */
+  _payloadEmblem(payload){
+    const picked=emblemByKey(payload?.emblem); if(picked) return picked;
+    const t=this._squadTeam(payload?.starterIds);
+    return t?teamEmblem(t.team,t.game):null;
+  }
+  _setScoreboardEmblems(urlA,urlB){
+    this.emblemA=urlA||null; this.emblemB=urlB||null;
+    for(const [id,url] of [['score-emblem-a',urlA],['score-emblem-b',urlB]]){
+      const img=document.getElementById(id);
+      if(url){ img.src=url; img.hidden=false; } else { img.removeAttribute('src'); img.hidden=true; }
+    }
   }
   _setScoreboardNames(nameA,nameB){
     document.getElementById('score-name-a').textContent=nameA||'';
@@ -2592,7 +2724,7 @@ export default class GameScene extends Phaser.Scene {
 
   _confirmSquad(){
     const starterIds=this.squadSlots.filter(Boolean); if(starterIds.length!==TEAM_SIZE) return;
-    const payload={starterIds,benchIds:[...this.benchIds],formation:this.chosenFormation,color:this.myTeamColor,name:this._myTeamName()};
+    const payload={starterIds,benchIds:[...this.benchIds],formation:this.chosenFormation,color:this.myTeamColor,emblem:this.myEmblem||null,name:this._myTeamName()};
     if(this.uiMode==='tournament'){ this._startTournamentWithSquad(payload); return; }
     if(this.uiMode==='story'){ this._startStoryWithSquad(payload); return; }
     this.mySquadPayload=payload; this.mySquadConfirmed=true; this._squadAcked=false;
@@ -3051,7 +3183,7 @@ export default class GameScene extends Phaser.Scene {
         .setOrigin(.5,0).setDepth(6);
       const entry={id,body,gfx,label,slot,wanderPhase:Math.random()*Math.PI*2};
       team.push(entry);
-      this._paintPlayer(entry,tColor); this._applyHair(entry);
+      this._paintPlayer(entry,tColor,{kit:role==='A'?this.kitA:this.kitB}); this._applyHair(entry);
       const st=createPlayerStats(); applyRosterPlayerToStats(st,rp); map.set(id,st);
     });
     return team;
@@ -3084,24 +3216,29 @@ export default class GameScene extends Phaser.Scene {
     const feet=12, img=(key,frame)=>this.add.image(0,feet,key,frame).setOrigin(0.5,1).setScale(ART_SCALE);
     const shadow=this.add.image(0,feet,TEX.shadow).setScale(ART_SCALE);
     const ring=this.add.image(0,feet,TEX.ellipse).setScale(ART_SCALE).setVisible(false);
-    const base=img(keeper?TEX.plKeeper:TEX.plBase,'idle'), kit=img(TEX.plKit,'idle'), hair=img(TEX.plHair,'idle').setTint(DEFAULT_HAIR);
+    const base=img(keeper?TEX.plKeeper:TEX.plBase,'idle'), hair=img(TEX.plHair,'idle').setTint(DEFAULT_HAIR);
+    // The kit in four layers, each tinted on its own (see _paintPlayer).
+    const kit={shirt:img(TEX.plShirt,'idle'),sleeves:img(TEX.plSleeves,'idle'),shorts:img(TEX.plShorts,'idle'),socks:img(TEX.plSocks,'idle')};
     // Sweat drops beside the head of a tired player (one, or two when exhausted).
     const drop=(dx)=>this.add.image(dx,feet-24,TEX.drop).setScale(ART_SCALE).setVisible(false);
     const drops=[drop(9),drop(-9)];
-    const c=this.add.container(x,y,[shadow,ring,base,kit,hair,...drops]).setDepth(5);
+    const c=this.add.container(x,y,[shadow,ring,base,kit.shorts,kit.socks,kit.shirt,kit.sleeves,hair,...drops]).setDepth(5);
     c.px={base,kit,hair,ring,drops,dropPhase:Math.random(),tired:0,keeper,frame:'idle',facing:1,phase:0,vx:0,lastX:x,lastY:y};
     return c;
   }
-  /** Kit colour (darker for keepers), greyed while stunned; the white ring
-   *  under the player each side is steering. */
-  _paintPlayer(e,color,{stunned=false,active=false,keeper=null,tired=0}={}){
+  /** The team's kit (the keeper's own for whoever is in goal), greyed while
+   *  stunned; the white ring under the player each side is steering. `kit`
+   *  is a side's {field, gk} (see _assignKits); without one, a plain kit in
+   *  `color` (darker for keepers), as before kits existed. */
+  _paintPlayer(e,color,{stunned=false,active=false,keeper=null,tired=0,kit=null}={}){
     const px=e.gfx?.px; if(!px) return;
     // One drop when tired (below FATIGUE_THRESHOLD), two when exhausted.
     if(tired!==px.tired){ px.tired=tired; px.drops.forEach((d,i)=>d.setVisible(tired>i)); }
     // Gloves on whoever is in goal now (a substitution can change that).
-    if(keeper!=null&&keeper!==px.keeper){ px.keeper=keeper; px.base.setTexture(keeper?TEX.plKeeper:TEX.plBase,px.frame); px.kitTint=null; }
-    const kit=stunned?0x8a8a8a:(px.keeper?shade(color,0.35):color);
-    if(px.kitTint!==kit){ px.kit.setTint(kit); px.kitTint=kit; }
+    if(keeper!=null&&keeper!==px.keeper){ px.keeper=keeper; px.base.setTexture(keeper?TEX.plKeeper:TEX.plBase,px.frame); px.kitSig=null; }
+    const k=stunned?STUNNED_KIT:(kit?(px.keeper?kit.gk:kit.field):(px.keeper?plainKeeperKit(color,shade):plainKit(color)));
+    const sig=`${k.shirt},${k.sleeves},${k.shorts},${k.socks}`;
+    if(px.kitSig!==sig){ for(const part in px.kit) px.kit[part].setTint(k[part]); px.kitSig=sig; }
     e.gfx.setAlpha(stunned?0.8:1);
     px.ring.setVisible(active);
     // The name plate wears the team colour too (not greyed when stunned), with
@@ -3145,7 +3282,7 @@ export default class GameScene extends Phaser.Scene {
         px.phase=(px.phase+speed*dt/RUN_STRIDE_PX)%RUN_CYCLE.length;
         frame=RUN_CYCLE[Math.floor(px.phase)];
       } else px.phase=0;
-      if(frame!==px.frame){ px.base.setFrame(frame); px.kit.setFrame(frame); px.hair.setFrame(frame); px.frame=frame; }
+      if(frame!==px.frame){ px.base.setFrame(frame); for(const k in px.kit) px.kit[k].setFrame(frame); px.hair.setFrame(frame); px.frame=frame; }
       if(e.gfx.scaleX!==px.facing) e.gfx.scaleX=px.facing;
       // Lower on the pitch is drawn in front.
       e.gfx.setDepth(5+e.gfx.y*0.00001);
@@ -3169,11 +3306,7 @@ export default class GameScene extends Phaser.Scene {
     if(this._squadRetryTimer){ clearInterval(this._squadRetryTimer); this._squadRetryTimer=null; }
     this.formation.A=payloadA.formation||DEFAULT_FORMATION;
     this.formation.B=payloadB.formation||DEFAULT_FORMATION;
-    // Ensure distinct team colors
-    const rawA=this._payloadColor(payloadA,0x3399ff);
-    const rawB=this._payloadColor(payloadB,0xff4444);
-    this.teamColorA=rawA;
-    this.teamColorB=distinctColor(rawB,rawA);
+    this._assignKits(payloadA,payloadB);
     this.teamA=this._buildTeam('A',payloadA.starterIds,true);
     this.teamB=this._buildTeam('B',payloadB.starterIds,true);
     this.benchA=(payloadA.benchIds||[]).filter(id=>getPlayerById(id));
@@ -3182,6 +3315,7 @@ export default class GameScene extends Phaser.Scene {
     this.gkIdB=this._findGkId(payloadB.starterIds);
     this.activeIdA=this.teamA[0]?.id; this.activeIdB=this.teamB[0]?.id;
     this._setScoreboardNames(payloadA.name||tr('You'),payloadB.name||tr(this.uiMode==='multiplayer'?'Opponent':'Rival'));
+    this._setScoreboardEmblems(this._payloadEmblem(payloadA),this._payloadEmblem(payloadB));
     this.matchStats=this._newMatchStats();
     if(this._vsHuman()) console.log('[net] match started — I am the host (A), simulating for both players');
     // Kept for "Rematch" (see _rematch), which rebuilds this exact match
@@ -3201,9 +3335,7 @@ export default class GameScene extends Phaser.Scene {
     if(this.clientTeamsBuilt||!this.mySquadPayload||!this.remoteSquadPayload) return;
     this.formation.A=this.remoteSquadPayload.formation||DEFAULT_FORMATION;
     this.formation.B=this.mySquadPayload.formation||DEFAULT_FORMATION;
-    const rawA=this._payloadColor(this.remoteSquadPayload,0x3399ff);
-    const rawB=this._payloadColor(this.mySquadPayload,0xff4444);
-    this.teamColorA=rawA; this.teamColorB=distinctColor(rawB,rawA);
+    this._assignKits(this.remoteSquadPayload,this.mySquadPayload);
     this.teamA=this._buildTeam('A',this.remoteSquadPayload.starterIds,false);
     this.teamB=this._buildTeam('B',this.mySquadPayload.starterIds,false);
     this.benchA=this.remoteSquadPayload.benchIds||[]; this.benchB=this.mySquadPayload.benchIds||[];
@@ -3211,6 +3343,7 @@ export default class GameScene extends Phaser.Scene {
     this.gkIdB=this._findGkId(this.mySquadPayload.starterIds);
     this.clientTeamsBuilt=true;
     this._setScoreboardNames(this.remoteSquadPayload.name||tr('Opponent'),this.mySquadPayload.name||tr('You'));
+    this._setScoreboardEmblems(this._payloadEmblem(this.remoteSquadPayload),this._payloadEmblem(this.mySquadPayload));
     document.getElementById('sub-button').style.display='block';
     document.getElementById('scroll-controls').style.display='flex';
   }
@@ -5025,7 +5158,7 @@ export default class GameScene extends Phaser.Scene {
         <div><div class="ft-mvp-tag">⭐ MVP</div><div class="ft-mvp-name">${escHtml(rep.mvp.name)}</div><div class="ft-mvp-line">${escHtml(this._mvpLine(rep.mvp))}</div></div></div>`;
     }
     box.innerHTML=`
-      <div class="ft-goals"><div><div class="ft-team">${escHtml(nameA)}</div>${goals('A')}</div><div><div class="ft-team">${escHtml(nameB)}</div>${goals('B')}</div></div>
+      <div class="ft-goals"><div><div class="ft-team">${this.emblemA?`<img src="${escHtml(this.emblemA)}" alt="">`:''}${escHtml(nameA)}</div>${goals('A')}</div><div><div class="ft-team">${escHtml(nameB)}${this.emblemB?`<img src="${escHtml(this.emblemB)}" alt="" style="margin:0 0 0 4px">`:''}</div>${goals('B')}</div></div>
       <table class="ft-table">
         ${row(tr('Shots (on target)'),`${A.shots} (${A.onTarget})`,`${B.shots} (${B.onTarget})`)}
         ${row(tr('Possession'),`${A.poss}%`,`${B.poss}%`)}
@@ -5496,13 +5629,20 @@ export default class GameScene extends Phaser.Scene {
   // ════════════════════════════════════════════════════════════════════
   // HUD
   // ════════════════════════════════════════════════════════════════════
+  /** Green from HUD_LEVEL_MID up, orange from HUD_LEVEL_LOW, red below. */
+  static _hudLevel(ratio){ return ratio>=HUD_LEVEL_MID?'lvl-high':ratio>=HUD_LEVEL_LOW?'lvl-mid':'lvl-low'; }
   _paintHUD(sp,max,stamina,maxStamina){
-    document.getElementById('sp-value').textContent=`${Math.round(sp)}/${Math.round(max||100)}`;
+    const meter=(valueId,meterId,ratio,text)=>{
+      const lvl=GameScene._hudLevel(ratio);
+      const v=document.getElementById(valueId), m=document.getElementById(meterId);
+      v.textContent=text; if(v.className!==lvl) v.className=lvl;
+      if(m){ m.style.width=`${Math.round(Math.max(0,Math.min(1,ratio))*100)}%`; if(m.className!==lvl) m.className=lvl; }
+    };
+    const maxSp=max||100;
+    meter('sp-value','sp-meter',sp/maxSp,`${Math.round(sp)}/${Math.round(maxSp)}`);
     if(stamina==null) return;
-    const pct=Math.round(100*stamina/(maxStamina||150));
-    const el=document.getElementById('stamina-value');
-    el.textContent=`${pct}%`;
-    el.classList.toggle('low',pct<40);
+    const ratio=stamina/(maxStamina||150);
+    meter('stamina-value','stamina-meter',ratio,`${Math.round(100*ratio)}%`);
   }
 
   /** A banner title/outcome in this screen's language: plain English text,
@@ -5759,8 +5899,8 @@ export default class GameScene extends Phaser.Scene {
    *  steered player — host and guest alike, every frame. */
   _highlightActive(){
     const now=this.time.now;
-    this.teamA.forEach(e=>this._paintPlayer(e,this.teamColorA,{stunned:this._isStunned(e.id,now),active:e.id===this.activeIdA,keeper:e.id===this.gkIdA,tired:this._tiredLevel('A',e.id)}));
-    this.teamB.forEach(e=>this._paintPlayer(e,this.teamColorB,{stunned:this._isStunned(e.id,now),active:e.id===this.activeIdB,keeper:e.id===this.gkIdB,tired:this._tiredLevel('B',e.id)}));
+    this.teamA.forEach(e=>this._paintPlayer(e,this.teamColorA,{kit:this.kitA,stunned:this._isStunned(e.id,now),active:e.id===this.activeIdA,keeper:e.id===this.gkIdA,tired:this._tiredLevel('A',e.id)}));
+    this.teamB.forEach(e=>this._paintPlayer(e,this.teamColorB,{kit:this.kitB,stunned:this._isStunned(e.id,now),active:e.id===this.activeIdB,keeper:e.id===this.gkIdB,tired:this._tiredLevel('B',e.id)}));
   }
 
   _updatePossRing(){
