@@ -47,7 +47,7 @@ const FACES = {
     '.osssssssso.',
     '.osssesseso.',
     '.oSssesseso.',
-    '..oSsssssmo.',
+    '..oSsssssso.',
     '...ooSssoo..',
   ],
   d: [
@@ -58,7 +58,7 @@ const FACES = {
     '.osssssssso.',
     '.ossessesso.',
     '.oSsessesSo.',
-    '..ossmmsso..',
+    '..osssssso..',
     '...ooSSoo...',
   ],
   r: [
@@ -69,7 +69,7 @@ const FACES = {
     '..osssssssso',
     '..osssssseso',
     '..oSssssseso',
-    '...oSsssssmo',
+    '...oSsssssso',
     '....ooSssoo.',
   ],
   u: [

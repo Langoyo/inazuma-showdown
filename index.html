@@ -78,16 +78,18 @@
     #confrontation-timer-wrap { pointer-events: none; }
     .conf-btn, #conf-collapse { pointer-events: auto; }
 
+    /* In-match HUD panels: see-through, so the pitch underneath still shows. */
+    :root { --hud-glass: rgba(42,42,42,0.62); }
     #room-ui, #mode-badge {
       position: fixed; top: 8px; z-index: 10; font-size: 13px;
-      background: var(--panel); padding: 5px 10px; border: 3px solid #000;
+      background: var(--hud-glass); padding: 5px 10px; border: 3px solid #000;
     }
     #room-ui { left: 8px; }
-    #mode-badge { right: 8px; background: var(--gold); color: #1b1b1b; font-weight: bold; }
-    #mode-badge.is-multi { background: var(--blue); color: #fff; }
+    #mode-badge { right: 8px; background: rgba(255,217,102,0.72); color: #1b1b1b; font-weight: bold; }
+    #mode-badge.is-multi { background: rgba(51,153,255,0.72); color: #fff; }
     #scoreboard {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--panel); padding: 6px 18px; border: 3px solid #000; text-align: center;
+      background: var(--hud-glass); padding: 6px 18px; border: 3px solid #000; text-align: center;
       /* Centred with left:50% its width would be capped at half the screen;
          size it to its content instead (names, emblems, score). */
       width: max-content; max-width: calc(100vw - 16px);
@@ -111,7 +113,7 @@
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
     #sp-bar-wrap {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--panel); padding: 7px 16px;
+      background: var(--hud-glass); padding: 7px 16px;
       font-size: 15px; font-weight: bold; border: 3px solid #000;
     }
     /* PT and stamina, coloured by how much is left: green when full or

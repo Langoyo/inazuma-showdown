@@ -4,6 +4,13 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## No mouths; a see-through HUD
+- **The footballers have no mouth** in any view (the mouth pixels are skin
+  now).
+- **The in-match HUD is see-through:** the scoreboard, the PT/stamina panel
+  and the top badges (`--hud-glass`, about 60% opaque), so the pitch shows
+  underneath.
+
 ## The ball carrier carries it on; rotation fix; buzzcut in kit previews
 - **With the ball and no line drawn**, an outfield player of yours carries it
   on up their channel by themselves, to `RUN_ON_STOP` short of the byline,
