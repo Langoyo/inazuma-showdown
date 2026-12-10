@@ -769,6 +769,18 @@
        stay circular/their own shape; this is just the face inside. */
     .av, .pin-avatar { image-rendering: pixelated; }
 
+    /* ---- In-match HUD: everything over the pitch is see-through, so the
+       play underneath still shows. Panels and dialogs get a glass
+       background; buttons fade back a little and come up full on touch. */
+    #confrontation-result, #confrontation-title, #confrontation-player-info,
+    #pause-wait-banner, .duel-card, #joy-base { background: var(--hud-glass); }
+    #setpiece-hint { background: rgba(20,20,43,0.62); }
+    #duel-reveal { background: rgba(0,0,10,0.25); }
+    #sub-panel.panel-overlay { background: rgba(16,16,24,0.82); }
+    #sub-button, .conf-btn, #conf-collapse, #scroll-controls button { opacity: 0.8; }
+    #sub-button:hover, #sub-button:active, .conf-btn:hover, .conf-btn:active,
+    #conf-collapse:hover, #conf-collapse:active,
+    #scroll-controls button:hover, #scroll-controls button:active { opacity: 1; }
   </style>
 </head>
 <body>

@@ -4,6 +4,17 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Every in-match overlay is see-through
+- All the HUD over the pitch is now see-through, not just the scoreboard
+  and the PT/stamina panel:
+  - the duel panel (title, player and element wheel), the result banner,
+    the "waiting for your rival" banner, the set-piece hint, the camera
+    stick and the duel's VS cards get a glass background (`--hud-glass`);
+  - the VS backdrop is lighter;
+  - the in-match team panel is about 80% opaque.
+- In-match buttons (Team, duel choices, ▾, camera pad) sit at 80% and come
+  up to full on touch or hover.
+
 ## Half the sideways view margin
 - The camera looks only 80 px past each touchline (`VIEW_MARGIN_X`), half
   as far as before, which leaves more room for play. Behind the goals it
