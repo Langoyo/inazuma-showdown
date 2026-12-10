@@ -133,7 +133,12 @@ test.describe('the duel panel', () => {
     // A tap on the pitch itself still lines one up.
     // With the choices showing, a tap on the pitch does nothing either…
     const box = await page.locator('#game-container canvas').boundingBox();
-    await page.evaluate(() => { const s = window.__scene; s.confrontation.deadline = s.time.now + 60000; s.confrontation.attackerChoice = null; s.pendingChoice = null; });
+    // Picking Normal can settle that duel on the spot: start a fresh one.
+    await page.evaluate(() => {
+      const s = window.__scene; s.pendingChoice = null; s.queuedPass = null; s.possRole = 'A';
+      s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[4].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
+    });
+    await expect(page.locator('#conf-collapse')).toBeVisible();
     await page.mouse.click(box.x + box.width / 2, box.y + 380);
     expect(await page.evaluate(() => window.__scene.queuedPass)).toBeNull();
     // …folded away, it lines up the pass.
