@@ -6,11 +6,13 @@ and how to run it, see [`README.md`](./README.md).
 
 ## 2 vs 1 duels; a saved or blocked shot stuns the shooter
 - **Helpers in dribble/tackle duels** (`_duelHelper`, `_helperMove`).
-  - When a duel starts, each side's nearest teammate within 110 px
-    (`DUEL_HELP_RADIUS`) of the two players joins it: 1 vs 1, 2 vs 1 or
-    2 vs 2. Keepers and stunned players never join.
-  - A helper plays the strongest technique of the duel's kind they can pay
-    for (spending the PT), or a normal action. Their power, with the same
+  - When a duel starts, each side's nearest teammate within 65 px
+    (`DUEL_HELP_RADIUS`, practically on top of it) of the two players joins
+    it: 1 vs 1, 2 vs 1 or 2 vs 2. Keepers and stunned players never join.
+  - **You pick your helper's move too:** a second row in the duel panel
+    with their name, PT, a normal action and their techniques. The duel
+    waits for both your picks (or the clock); one not picked is a normal
+    action. The AI picks its helper's by its level. The power, with the same
     element edge, is added to their side's.
   - The duel panel says who helps whom ("X helps you · Y helps them — 2 vs
     2"). The VS cards show each side's move plus the helper's.

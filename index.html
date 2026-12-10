@@ -182,6 +182,9 @@
       position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 20;
       display: none; flex-direction: column; align-items: center; gap: 8px; max-width: 96vw;
     }
+    #conf-help-row { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 96vw; padding-top: 4px; border-top: 2px dashed rgba(255,217,102,0.5); }
+    #conf-help-row .conf-help-who { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--gold); }
+    #confrontation-ui.collapsed #conf-help-row { display: none !important; }
     .conf-help { margin-top: 4px; font-size: 11px; color: var(--gold); text-align: center; }
     #conf-collapse { align-self: flex-end; font-size: 11px; padding: 0 8px; }
     #confrontation-ui.collapsed #confrontation-player-info,
@@ -881,6 +884,8 @@
            injected here — see GameScene._updateConfrontUI. -->
       <div id="conf-tech-list" style="display:contents;"></div>
     </div>
+    <!-- 2 vs 1: your helping teammate's move (see _renderHelperRow). -->
+    <div id="conf-help-row"></div>
   </div>
 
   <!-- In-match button: formation + substitutions live in the same panel -->

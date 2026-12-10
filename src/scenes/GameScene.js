@@ -127,10 +127,11 @@ const KNOCKBACK_SPEED   = 1.8;   // was 4 — nearly as fast as a pass, which co
                                   // ball if it clipped the ball on the way (see _moveTeam's
                                   // stun handling, which also keeps the ball from hitting them)
 const STUN_MS           = 2500;  // how long the loser is frozen after a duel
-// A teammate this close to a dribble/tackle joins it: 2 vs 1 (or 2 vs 2),
-// their power added to their side's. They play the strongest technique they
-// can pay for, or a normal action.
-const DUEL_HELP_RADIUS  = 110;
+// A teammate this close to a dribble/tackle (practically on top of it — the
+// duel itself starts at DUEL_HITBOX_RADIUS) joins it: 2 vs 1 (or 2 vs 2),
+// their move's power added to their side's. Each side picks its helper's
+// move too (the AI by its level); one not picked in time is a normal action.
+const DUEL_HELP_RADIUS  = 65;
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
 // player, not the burn rate. Tuned against the roster's average FP (~150)
@@ -180,7 +181,7 @@ const INPUT_HEARTBEAT_MS= 250;
 // plus a keyframe this often (see _hostUpdate's send).
 const STATE_KEYFRAME_MS = 2000;
 // One-shot input fields: a tap, delivered to the host exactly once.
-const ONE_SHOT_INPUTS   = ['shootRequest','shotAim','passTarget','confrontationChoice','subRequest','repositionRequest','formationChange','teamPanelRequest'];
+const ONE_SHOT_INPUTS   = ['shootRequest','shotAim','passTarget','confrontationChoice','helperChoice','subRequest','repositionRequest','formationChange','teamPanelRequest'];
 // Guest-side prediction of its own drawn runs (see _clientUpdate).
 const PREDICT_BLEND     = 0.15; // pull toward the host's position each frame
 const PREDICT_SNAP_DIST = 60;   // further off than this, pull harder:
@@ -713,6 +714,14 @@ export default class GameScene extends Phaser.Scene {
       const btn=e.target.closest('.conf-btn'); if(!btn||btn.disabled) return;
       e.stopPropagation();
       this.pendingChoice={tech:parseInt(btn.dataset.idx,10)};
+    });
+    // The helper's move (2 vs 1): its own row of buttons (see _updateConfrontUI).
+    document.getElementById('conf-help-row').addEventListener('pointerdown',(e)=>{
+      const btn=e.target.closest('[data-hidx]'); if(!btn||btn.disabled) return;
+      e.stopPropagation();
+      const v=btn.dataset.hidx, choice=v==='normal'?'normal':{tech:parseInt(v,10)};
+      this.pendingHelperChoice=choice;
+      this._helperPick={key:this._confKey(this.confrontation),choice};
     });
     document.getElementById('fulltime-menu-btn').addEventListener('click',()=>this._returnToMenu());
     document.getElementById('fulltime-rematch-btn').addEventListener('click',()=>this._rematch());
@@ -4685,13 +4694,11 @@ export default class GameScene extends Phaser.Scene {
     }
     return best?best.id:null;
   }
-  /** A duel helper's contribution: the strongest technique of `cat` they
-   *  can pay for (paid now), or a normal action. */
-  _helperMove(role,id,cat){
+  /** A duel helper's contribution: the move picked for them (a technique
+   *  of `cat`, paid now, or a normal action). */
+  _helperMove(role,id,cat,choice){
     const st=this._statsFor(role,id); if(!st) return null;
-    const techs=techniquesFor(st,cat);
-    let pick=-1; techs.forEach((t,i)=>{ if(st.sp>=t.cost&&(pick<0||t.power>techs[pick].power)) pick=i; });
-    const tech=pick>=0?this._tryTech(st,cat,{tech:pick}):null;
+    const tech=this._tryTech(st,cat,choice);
     const power=(tech?tech.power:NORMAL_ACTION_POWER)*Math.pow(st[STAT_FIELD_FOR_TECH[cat]],STAT_POWER_EXPONENT)*this._aiStatMul(role);
     return {id,name:st.name,move:tech?tech.name:null,power};
   }
@@ -4994,8 +5001,8 @@ export default class GameScene extends Phaser.Scene {
     // Blocking a shot takes a real supertechnique — a normal challenge can't
     // stop it, only soften what happens after (see BLOCK_PASS_PENALTY).
     // 2 vs 1: a helper's power goes on top of their side's (see _duelHelper).
-    const aHelp=c.type==='duel'&&c.attackerHelperId?this._helperMove(c.attackerRole,c.attackerHelperId,atk):null;
-    const dHelp=c.type==='duel'&&c.defenderHelperId?this._helperMove(c.defenderRole,c.defenderHelperId,def):null;
+    const aHelp=c.type==='duel'&&c.attackerHelperId?this._helperMove(c.attackerRole,c.attackerHelperId,atk,c.attackerHelperChoice):null;
+    const dHelp=c.type==='duel'&&c.defenderHelperId?this._helperMove(c.defenderRole,c.defenderHelperId,def,c.defenderHelperChoice):null;
     const aSum=aP+(aHelp?aHelp.power*(elEdge>0?ELEMENT_EDGE:1):0), dSum=dP+(dHelp?dHelp.power*(elEdge<0?ELEMENT_EDGE:1):0);
     const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aSum/(aSum+dSum);
     const withHelp=(name,h)=>h?`${name} + ${h.move||'Normal'} (${h.name})`:name;
@@ -5562,8 +5569,8 @@ export default class GameScene extends Phaser.Scene {
 
     this._resolveQueuedPass();
     const targets=this.matchStarted?this._computeTargets():[];
-    const myInput={targets,shootRequest:this.pendingShoot,shotAim:this.pendingShotAim,passTarget:this.pendingPass,confrontationChoice:this.pendingChoice,subRequest:this.pendingSub,repositionRequest:this.pendingReposition,formationChange:this.pendingFormChange,teamPanelRequest:this.pendingTeamPanelRequest};
-    this.pendingShoot=false; this.pendingShotAim=null; this.pendingPass=null; this.pendingChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingFormChange=null; this.pendingTeamPanelRequest=null;
+    const myInput={targets,shootRequest:this.pendingShoot,shotAim:this.pendingShotAim,passTarget:this.pendingPass,confrontationChoice:this.pendingChoice,helperChoice:this.pendingHelperChoice,subRequest:this.pendingSub,repositionRequest:this.pendingReposition,formationChange:this.pendingFormChange,teamPanelRequest:this.pendingTeamPanelRequest};
+    this.pendingShoot=false; this.pendingShotAim=null; this.pendingPass=null; this.pendingChoice=null; this.pendingHelperChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingFormChange=null; this.pendingTeamPanelRequest=null;
     if(this._online()&&!amHost) this._sendInputMaybe(myInput,time);
     if(this._vsHuman()&&time-(this._lastPingAt??-1e9)>2000){
       this._lastPingAt=time;
@@ -5807,7 +5814,27 @@ export default class GameScene extends Phaser.Scene {
         c.defenderChoice=c.type==='block'?(s?this._bestTechChoice(s,'defense'):'normal'):(s?this._aiChoice(s,tf('B')):'normal');
       }
     }
-    if((c.attackerChoice&&c.defenderChoice)||now>=c.deadline){ if(!c.attackerChoice)c.attackerChoice='normal'; if(!c.defenderChoice)c.defenderChoice='normal'; this._prepareConfrontReveal(now); }
+    // Helpers' moves (2 vs 1), from each side the same way.
+    const takeHelp=(role,inp)=>{
+      if(!inp?.helperChoice) return;
+      if(c.attackerRole===role&&c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice=inp.helperChoice;
+      if(c.defenderRole===role&&c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice=inp.helperChoice;
+    };
+    takeHelp('A',myInput); if(!aiActive) takeHelp('B',inputB);
+    if(aiActive&&c.type==='duel'){
+      const pick=(id,cat)=>{ const st=this._statsFor('B',id); return st?this._aiChoice(st,cat):'normal'; };
+      if(c.attackerRole==='B'&&c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice=pick(c.attackerHelperId,'dribble');
+      if(c.defenderRole==='B'&&c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice=pick(c.defenderHelperId,'defense');
+    }
+    // A side is ready once it has picked its own move and its helper's.
+    const aReady=c.attackerChoice&&(!c.attackerHelperId||c.attackerHelperChoice);
+    const dReady=c.defenderChoice&&(!c.defenderHelperId||c.defenderHelperChoice);
+    if((aReady&&dReady)||now>=c.deadline){
+      if(!c.attackerChoice)c.attackerChoice='normal'; if(!c.defenderChoice)c.defenderChoice='normal';
+      if(c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice='normal';
+      if(c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice='normal';
+      this._prepareConfrontReveal(now);
+    }
   }
 
   _incomingState(data){
@@ -6100,6 +6127,7 @@ export default class GameScene extends Phaser.Scene {
       document.getElementById('confrontation-title').textContent=waiting;
       document.getElementById('conf-normal').style.display='none';
       document.getElementById('conf-tech-list').innerHTML='';
+      this._renderHelperRow(confrontation,null);
       const info=document.getElementById('confrontation-player-info'); info.innerHTML=''; info.dataset.key='';
       const rem=Math.max(0,confrontation.deadline-now);
       document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
@@ -6165,8 +6193,26 @@ export default class GameScene extends Phaser.Scene {
       if(myChoiceIsTech&&myChoice.tech===idx) btn.classList.add('is-primary');
       techWrap.appendChild(btn);
     });
+    this._renderHelperRow(confrontation,isDuel?this._statsFor(this.role,myHelpId):null,techId);
     const rem=Math.max(0,confrontation.deadline-now);
     document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
+  }
+  /** Which confrontation this is, for remembering a pick across frames. */
+  _confKey(c){ return c?`${c.type}|${c.attackerId}|${c.defenderId}`:''; }
+  /** 2 vs 1: your helper's own row — their name, a normal action and a
+   *  button per technique of the duel's kind (greyed without the PT). */
+  _renderHelperRow(c,hs,cat){
+    const row=document.getElementById('conf-help-row'); if(!row) return;
+    if(!hs){ if(row.innerHTML) row.innerHTML=''; row.style.display='none'; return; }
+    const pick=this._helperPick?.key===this._confKey(c)?this._helperPick.choice:null;
+    const isTech=(i)=>pick&&typeof pick==='object'&&pick.tech===i;
+    const btn=(v,label,disabled,on)=>`<button class="conf-btn nes-btn${on?' is-primary':''}" data-hidx="${v}"${disabled?' disabled':''}>${label}</button>`;
+    const techs=techniquesFor(hs,cat);
+    const html=`<div class="conf-help-who">${tr('{name} (helping)',{name:hs.nickname||hs.name})} — PT ${Math.round(hs.sp)}/${Math.round(hs.maxSP)}</div>`
+      +btn('normal',this._normalActionLabel('duel',cat==='dribble'),false,pick==='normal')
+      +techs.map((t,i)=>btn(i,`${t.name}<span class="cost">${t.element?`${this._elBadge(t.element)} · `:''}${t.cost} PT</span>`,hs.sp<t.cost,isTech(i))).join('');
+    if(row.dataset.html!==html){ row.dataset.html=html; row.innerHTML=html; }
+    row.style.display='flex';
   }
 
   _syncGfx(){

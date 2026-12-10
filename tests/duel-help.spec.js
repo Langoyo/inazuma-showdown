@@ -17,25 +17,26 @@ const setup = (helperGap) => {
 };
 
 test.describe('2 vs 1 duels', () => {
-  test('a teammate close to a dribble/tackle joins it; one further away does not', async ({ page }) => {
+  test('only a teammate right on top of a dribble/tackle joins it', async ({ page }) => {
     await waitForRosterLoaded(page);
     await startMatch(page);
-    const near = await page.evaluate(setup, 60);
+    const near = await page.evaluate(setup, 50);
     expect(await page.evaluate(() => window.__scene.confrontation.defenderHelperId)).toBe(near.hId);
     expect(await page.evaluate(() => window.__scene.confrontation.attackerHelperId)).toBeNull();
     await page.evaluate(() => { window.__scene.confrontation = null; });
-    await page.evaluate(setup, 300);
+    await page.evaluate(setup, 100); // close, but not that close
     expect(await page.evaluate(() => window.__scene.confrontation.defenderHelperId)).toBeNull();
   });
 
-  test('the helper plays their strongest affordable technique, its power added; if their side loses, they are stunned too', async ({ page }) => {
+  test('the helper plays the technique picked for them, its power added; if their side loses, they are stunned too', async ({ page }) => {
     await waitForRosterLoaded(page);
     await startMatch(page);
-    const ids = await page.evaluate(setup, 60);
+    const ids = await page.evaluate(setup, 50);
     const r = await page.evaluate((ids) => {
       const s = window.__scene, c = s.confrontation, hs = s._statsFor('B', ids.hId);
       hs.sp = hs.maxSP; const before = hs.sp;
       const hasTech = !!(hs.techniques?.defense || (hs.techniquesExtra || []).some((t) => t.category === 'defense'));
+      c.defenderHelperChoice = hasTech ? { tech: 0 } : 'normal';
       // The attacker always wins this one (huge power), so B's pair loses.
       const as = s._statsFor('A', ids.aId); as.sp = as.maxSP;
       const orig = Math.random; Math.random = () => 0; // aWins when random < share
@@ -54,10 +55,38 @@ test.describe('2 vs 1 duels', () => {
   test('the duel panel says who is helping', async ({ page }) => {
     await waitForRosterLoaded(page);
     await startMatch(page);
-    await page.evaluate(setup, 60);
+    await page.evaluate(setup, 50);
     await expect(page.locator('.conf-help')).toContainText('helps them');
     await expect(page.locator('.conf-help')).toContainText('1 vs 2');
   });
+});
+
+test('with a helper of your own, you pick their move too, and the duel waits for both picks', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await startMatch(page);
+  // A's helper this time: A's slot-8 player right by the duel.
+  const ids = await page.evaluate(() => {
+    const s = window.__scene;
+    const a = s.teamA.find((e) => e.slot === 9), d = s.teamB.find((e) => e.slot === 5), h = s.teamA.find((e) => e.slot === 8);
+    s.teamA.forEach((e, i) => s.matter.body.setPosition(e.body, { x: 60 + i * 80, y: 1400 }));
+    s.teamB.forEach((e, i) => s.matter.body.setPosition(e.body, { x: 60 + i * 80, y: 100 }));
+    s.matter.body.setPosition(a.body, { x: 480, y: 760 }); s.matter.body.setPosition(d.body, { x: 480, y: 740 });
+    s.matter.body.setPosition(h.body, { x: 520, y: 760 });
+    s._setActive('A', a.id); s._setActive('B', d.id); s.possRole = 'A'; s.stunMap.clear();
+    s._startConfront('duel', 'A', 'B', s.time.now);
+    s.confrontation.deadline = s.time.now + 60000;
+    return { hId: h.id, helper: s.confrontation.attackerHelperId };
+  });
+  expect(ids.helper).toBe(ids.hId);
+  await expect(page.locator('#conf-help-row')).toBeVisible();
+  await expect(page.locator('#conf-help-row .conf-help-who')).toContainText('helping');
+  // Your own move alone: still waiting on the helper's.
+  await page.click('#conf-normal');
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => !!window.__scene.confrontation?.reveal)).toBe(false);
+  // The helper's: now it plays out.
+  await page.locator('#conf-help-row [data-hidx="normal"]').click();
+  await page.waitForFunction(() => !window.__scene.confrontation || !!window.__scene.confrontation.reveal, { timeout: 3000 });
 });
 
 test('a saved shot stuns the shooter', async ({ page }) => {

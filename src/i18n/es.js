@@ -373,4 +373,5 @@ export default {
   "Show the choices": "Mostrar las opciones",
   "{name} helps you": "{name} te ayuda",
   "{name} helps them": "{name} les ayuda",
+  "{name} (helping)": "{name} (ayuda)",
 };
