@@ -35,6 +35,10 @@ const GOAL_RUNOFF       = 170;
 // see a bit of each ground's surroundings (a stand, the road, the trees).
 // The pitch itself, and where the ball can go, stay the same size.
 const VIEW_MARGIN       = 160;
+// Sideways the camera looks only half as far past the touchlines: more
+// than that costs room the play needs. (The images still hold the full
+// margin; the camera just stops sooner.)
+const VIEW_MARGIN_X     = VIEW_MARGIN/2;
 const PICK_PAGE_SIZE    = 30;  // players per Browse Players page
 const PICK_LIST_MIN_H   = 150; // px: the card list's least height on a wide screen
 const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
@@ -601,7 +605,7 @@ export default class GameScene extends Phaser.Scene {
     this.possRing=this.add.image(0,0,TEX.arrow).setScale(ART_SCALE).setTint(0xffd23f).setVisible(false).setDepth(7);
 
     // Camera setup: camera scrolls over the logical world
-    this.cameras.main.setBounds(-VIEW_MARGIN,this.WORLD_Y_MIN-VIEW_MARGIN,this.FIELD_W+2*VIEW_MARGIN,this.WORLD_Y_MAX-this.WORLD_Y_MIN+2*VIEW_MARGIN);
+    this.cameras.main.setBounds(-VIEW_MARGIN_X,this.WORLD_Y_MIN-VIEW_MARGIN,this.FIELD_W+2*VIEW_MARGIN_X,this.WORLD_Y_MAX-this.WORLD_Y_MIN+2*VIEW_MARGIN);
     this.cameras.main.setSize(this.VP_W,this.VP_H);
     this.cameras.main.setZoom(this._fitZoom());
     this.cameras.main.scrollX=this.FIELD_W/2-this.VP_W/2;
@@ -1207,9 +1211,9 @@ export default class GameScene extends Phaser.Scene {
   _scrollLimits(){
     const z=this.cameras.main.zoom||1, dw=this.VP_W/z, dh=this.VP_H/z;
     // VIEW_MARGIN of the ground's surroundings on every side.
-    const M=VIEW_MARGIN, minX=-M+(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN-M+(dh-this.VP_H)/2;
+    const M=VIEW_MARGIN, MX=VIEW_MARGIN_X, minX=-MX+(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN-M+(dh-this.VP_H)/2;
     return {
-      minX, maxX:Math.max(minX,minX+this.FIELD_W+2*M-dw),
+      minX, maxX:Math.max(minX,minX+this.FIELD_W+2*MX-dw),
       minY, maxY:Math.max(minY,minY+(this.WORLD_Y_MAX-this.WORLD_Y_MIN)+2*M-dh)
     };
   }

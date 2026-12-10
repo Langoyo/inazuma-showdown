@@ -4,6 +4,12 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Half the sideways view margin
+- The camera looks only 80 px past each touchline (`VIEW_MARGIN_X`), half
+  as far as before, which leaves more room for play. Behind the goals it
+  still looks 160 px past the run-off.
+- Tests: `runs-and-view.spec.js`, the landscape camera test.
+
 ## No mouths; a see-through HUD
 - **The footballers have no mouth** in any view (the mouth pixels are skin
   now).

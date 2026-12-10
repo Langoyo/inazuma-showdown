@@ -62,8 +62,8 @@ test.describe('seeing past the pitch', () => {
     expect([r.x, r.y]).toEqual([-160, -330]);
     expect([r.w, r.h]).toEqual([640, 1090]);
     expect([r.cw, r.ch]).toEqual([640, 1090]);
-    expect(r.minX).toBe(-160);
-    expect(r.maxX).toBe(960 + 160 - r.vpW);
+    expect(r.minX).toBe(-80); // half as far sideways
+    expect(r.maxX).toBe(960 + 80 - r.vpW);
     expect(r.minY).toBe(-330);
   });
 });

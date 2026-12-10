@@ -210,7 +210,7 @@ test.describe('landscape fits the pitch to the screen width', () => {
     await page.mouse.wheel(300, 0);
     await page.waitForTimeout(200);
     const x1 = await page.evaluate(() => window.__scene.cameras.main.scrollX);
-    expect(Math.abs(x1 - x0)).toBeLessThanOrEqual(160 + 0.5);
+    expect(Math.abs(x1 - x0)).toBeLessThanOrEqual(80 + 0.5);
     const y0 = r.scrollY;
     await page.mouse.wheel(0, 200);
     await page.waitForFunction((y) => window.__scene.cameras.main.scrollY > y, y0, { timeout: 3000 });
