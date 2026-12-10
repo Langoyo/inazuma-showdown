@@ -4,6 +4,19 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The ball carrier carries it on; rotation fix; buzzcut in kit previews
+- **With the ball and no line drawn**, an outfield player of yours carries it
+  on up their channel by themselves, to `RUN_ON_STOP` short of the byline,
+  instead of standing on their formation spot. Keepers don't.
+- **Phone rotation:** turning portrait → landscape → portrait left the view
+  at the previous orientation's size (cut off). Phaser measured the
+  container before the page had laid out the new orientation; `main.js`
+  now has it measure again shortly after each resize or orientation change.
+- **Kit previews wear a buzzcut** (`TEX.plHairBuzz`), so nothing hides the
+  kit. Matches keep the three haircuts.
+- Tests: `runs-and-view.spec.js` (the carrier, a rotation round trip, the
+  buzzcut).
+
 ## Runs stop ahead of the ball; see the ground around the pitch
 - **The automatic run after a drawn line stops 260 px ahead of the ball**
   (`RUN_ON_MAX_AHEAD`, in `_runOnWaypoint`). It used to carry players on

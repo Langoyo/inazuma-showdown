@@ -67,3 +67,40 @@ test.describe('seeing past the pitch', () => {
     expect(r.minY).toBe(-330);
   });
 });
+
+test.describe('the ball carrier with nothing drawn', () => {
+  test('carries it on up the pitch by themselves', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    const r = await page.evaluate(() => {
+      const s = window.__scene;
+      const e = s.teamA.find((x) => x.slot === 6);
+      s.matter.body.setPosition(e.body, { x: 480, y: 900 });
+      s._setActive('A', e.id); s.possRole = 'A'; s.currentPossession = 'A';
+      s.myPaths.clear();
+      const t = s._computeTargets().find((x) => x.id === e.id);
+      return { t, y: e.body.position.y, keeper: s._computeTargets().some((x) => x.id === s.gkIdA) };
+    });
+    expect(r.t).toBeTruthy();
+    expect(r.t.y).toBeLessThan(r.y); // A attacks toward y = 0
+    expect(r.keeper).toBe(false);
+  });
+});
+
+test.describe('phone rotation', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 915 } });
+  test('portrait → landscape → portrait gives the view its full size back', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    const size = () => page.evaluate(() => { const s = window.__scene; return [s.VP_W, s.VP_H, s.scale.width, s.scale.height]; });
+    await page.setViewportSize({ width: 915, height: 412 });
+    await expect.poll(size, { timeout: 3000 }).toEqual([915, 412, 915, 412]);
+    await page.setViewportSize({ width: 412, height: 915 });
+    await expect.poll(size, { timeout: 3000 }).toEqual([412, 915, 412, 915]);
+  });
+});
+
+test('the kit preview shows a buzzcut', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  expect(await page.evaluate(() => window.__scene.textures.exists('px-pl-hair-buzz'))).toBe(true);
+});

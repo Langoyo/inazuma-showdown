@@ -356,6 +356,15 @@ const HAIR_STYLES = [
   },
 ];
 export const HAIR_STYLE_COUNT = HAIR_STYLES.length;
+// A buzzcut: stubble hugging the skull, the face and ears left clear. Used
+// by the kit previews (so the kit is what you look at), not in matches.
+const BUZZ_HAIR = {
+  d: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhHho.', '.oH......Ho.'],
+  dr: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhhho.', '.oHh........'],
+  r: ['............', '............', '...oooooo...', '..ohHhhHho..', '..ohhhhhhhho', '..oHhh......', '..oHh.......'],
+  u: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhHho.', '.oHhHhhHhHo.', '.oHhhhhhhHo.', '..oHhhhhHo..'],
+};
+BUZZ_HAIR.ur = BUZZ_HAIR.u;
 const BASE_PAL = {
   o: '#1a1a2e', s: '#f6c9a0', S: '#d99a72', e: '#1e1e28', m: '#b0604a', b: '#2a2a2a', B: '#555555', g: '#c6ff4a',
 };
@@ -363,7 +372,7 @@ const BASE_PAL = {
 const TINT_PAL = { k: '#ffffff', K: '#b4b4b4', h: '#d8d8d8', H: '#8f8f8f', L: '#ffffff' };
 
 export const TEX = {
-  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair',
+  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair', plHairBuzz: 'px-pl-hair-buzz',
   plShirt: 'px-pl-shirt', plSleeves: 'px-pl-sleeves', plShorts: 'px-pl-shorts', plSocks: 'px-pl-socks',
   ball: 'px-ball', shadow: 'px-shadow', ring: 'px-ring', ellipse: 'px-ellipse', arrow: 'px-arrow',
   drop: 'px-drop', pitch: 'px-pitch',
@@ -403,11 +412,13 @@ function makePlayers(scene) {
   sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' || c === 'W' ? shadeOf(c) : null));
   sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? shadeOf(c) : null));
   // Hair doesn't move with the run cycle: one picture per view.
-  HAIR_STYLES.forEach((views, i) => {
-    const pad = (rows) => [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+  const pad = (rows) => [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+  const hairSheet = (key, views) => {
     const frames = Object.fromEntries(DIRS.flatMap((d) => PLAYER_FRAMES.map((f) => [playerFrame(d, f), pad(views[d])])));
-    sheet(scene, hairTexture(i), frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
-  });
+    sheet(scene, key, frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
+  };
+  HAIR_STYLES.forEach((views, i) => hairSheet(hairTexture(i), views));
+  hairSheet(TEX.plHairBuzz, BUZZ_HAIR);
 }
 
 // ---- ball --------------------------------------------------------------------

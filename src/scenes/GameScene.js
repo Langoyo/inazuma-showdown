@@ -1366,7 +1366,7 @@ export default class GameScene extends Phaser.Scene {
     [[field,false,1],[gk,true,14]].forEach(([k,keeper,x])=>{
       layer(keeper?TEX.plKeeper:TEX.plBase,null,x);
       layer(TEX.plShorts,k.shorts,x); layer(TEX.plSocks,k.socks,x); layer(TEX.plShirt,k.shirt,x); layer(TEX.plSleeves,k.sleeves,x);
-      layer(TEX.plHair,DEFAULT_HAIR,x);
+      layer(TEX.plHairBuzz,DEFAULT_HAIR,x); // a buzzcut: nothing in the way of the kit
     });
   }
   /** The picked kit color of whichever side the editor is showing (null = automatic). */
@@ -4126,8 +4126,19 @@ export default class GameScene extends Phaser.Scene {
 
   _computeTargets(){
     const myTeam=this.role==='A'?this.teamA:this.teamB; const targets=[];
+    const activeId=this.role==='A'?this.activeIdA:this.activeIdB;
     for(const e of myTeam){
-      const path=this.myPaths.get(e.id); if(!path||!path.length) continue;
+      const path=this.myPaths.get(e.id);
+      if(!path||!path.length){
+        // With the ball and no line drawn for them, an outfield player
+        // carries it on up their channel by themselves (to RUN_ON_STOP short
+        // of the byline) rather than standing on their formation spot.
+        if(e.id===activeId&&e.slot!==0&&this._iHavePossession()){
+          const pos=e.body?e.body.position:e.gfx, w=this._runOnWaypoint(pos);
+          if(w) targets.push({id:e.id,...w,sprint:false});
+        }
+        continue;
+      }
       const pos=e.body?e.body.position:e.gfx;
       while(path.length&&Phaser.Math.Distance.Between(pos.x,pos.y,path[0].x,path[0].y)<WAYPOINT_RADIUS) path.shift();
       // Following a drawn line is a deliberate run — sprint for it.
