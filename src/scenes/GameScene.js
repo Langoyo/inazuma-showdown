@@ -127,6 +127,10 @@ const KNOCKBACK_SPEED   = 1.8;   // was 4 — nearly as fast as a pass, which co
                                   // ball if it clipped the ball on the way (see _moveTeam's
                                   // stun handling, which also keeps the ball from hitting them)
 const STUN_MS           = 2500;  // how long the loser is frozen after a duel
+// A teammate this close to a dribble/tackle joins it: 2 vs 1 (or 2 vs 2),
+// their power added to their side's. They play the strongest technique they
+// can pay for, or a normal action.
+const DUEL_HELP_RADIUS  = 110;
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
 // player, not the burn rate. Tuned against the roster's average FP (~150)
@@ -4661,6 +4665,35 @@ export default class GameScene extends Phaser.Scene {
     const aId=aRole==='A'?this.activeIdA:this.activeIdB;
     const dId=dRole==='A'?this.activeIdA:this.activeIdB;
     this.confrontation={type,attackerRole:aRole,defenderRole:dRole,attackerId:aId,defenderId:dId,deadline:now+CONFRONT_MS,attackerChoice:null,defenderChoice:null};
+    if(type==='duel'){
+      const eA=this._entryById(aRole,aId), eD=this._entryById(dRole,dId);
+      const at=eA?.body&&eD?.body?{x:(eA.body.position.x+eD.body.position.x)/2,y:(eA.body.position.y+eD.body.position.y)/2}:null;
+      if(at){
+        this.confrontation.attackerHelperId=this._duelHelper(aRole,aId,at,now);
+        this.confrontation.defenderHelperId=this._duelHelper(dRole,dId,at,now);
+      }
+    }
+  }
+  /** The teammate of `role` (not `exceptId`, not the keeper, on their feet)
+   *  nearest `at` within DUEL_HELP_RADIUS, who joins the duel; or null. */
+  _duelHelper(role,exceptId,at,now){
+    const team=role==='A'?this.teamA:this.teamB; let best=null,bd=DUEL_HELP_RADIUS;
+    for(const e of team){
+      if(e.id===exceptId||e.slot===0||!e.body||this._isOut(role,e.id)||this._isStunned(e.id,now)) continue;
+      const d=Phaser.Math.Distance.Between(e.body.position.x,e.body.position.y,at.x,at.y);
+      if(d<bd){ bd=d; best=e; }
+    }
+    return best?best.id:null;
+  }
+  /** A duel helper's contribution: the strongest technique of `cat` they
+   *  can pay for (paid now), or a normal action. */
+  _helperMove(role,id,cat){
+    const st=this._statsFor(role,id); if(!st) return null;
+    const techs=techniquesFor(st,cat);
+    let pick=-1; techs.forEach((t,i)=>{ if(st.sp>=t.cost&&(pick<0||t.power>techs[pick].power)) pick=i; });
+    const tech=pick>=0?this._tryTech(st,cat,{tech:pick}):null;
+    const power=(tech?tech.power:NORMAL_ACTION_POWER)*Math.pow(st[STAT_FIELD_FOR_TECH[cat]],STAT_POWER_EXPONENT)*this._aiStatMul(role);
+    return {id,name:st.name,move:tech?tech.name:null,power};
   }
 
   _posOf(e){ return e.body?e.body.position:e.gfx; }
@@ -4960,8 +4993,13 @@ export default class GameScene extends Phaser.Scene {
       *this._aiStatMul(c.defenderRole)*(c.type==='shot'?(c.keeperReach??1):1);
     // Blocking a shot takes a real supertechnique — a normal challenge can't
     // stop it, only soften what happens after (see BLOCK_PASS_PENALTY).
-    const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aP/(aP+dP);
-    const aTN=seq?this._shotMoveName():(aTech?aTech.name:'Normal'), dTN=dTech?dTech.name:'Normal';
+    // 2 vs 1: a helper's power goes on top of their side's (see _duelHelper).
+    const aHelp=c.type==='duel'&&c.attackerHelperId?this._helperMove(c.attackerRole,c.attackerHelperId,atk):null;
+    const dHelp=c.type==='duel'&&c.defenderHelperId?this._helperMove(c.defenderRole,c.defenderHelperId,def):null;
+    const aSum=aP+(aHelp?aHelp.power*(elEdge>0?ELEMENT_EDGE:1):0), dSum=dP+(dHelp?dHelp.power*(elEdge<0?ELEMENT_EDGE:1):0);
+    const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aSum/(aSum+dSum);
+    const withHelp=(name,h)=>h?`${name} + ${h.move||'Normal'} (${h.name})`:name;
+    const aTN=withHelp(seq?this._shotMoveName():(aTech?aTech.name:'Normal'),aHelp), dTN=withHelp(dTech?dTech.name:'Normal',dHelp);
     // Visual flourish data for whoever actually used a supertechnique —
     // rendered identically on host and client from the synced result.
     const eAtk=this._entryById(c.attackerRole,c.attackerId), eDef=this._entryById(c.defenderRole,c.defenderId);
@@ -5031,6 +5069,9 @@ export default class GameScene extends Phaser.Scene {
       this._duelStaminaCost(c.defenderRole,c.defenderId,!aWins,dTN!=='Normal');
       if(aWins){ this._knockback(eD,eA); this.stunMap.set(c.defenderId,now+STUN_MS); title=['{name} dribbles past!',{name:aName}]; }
       else { this.possRole=c.defenderRole; this._setActive(c.defenderRole,c.defenderId); this._knockback(eA,eD); this.stunMap.set(c.attackerId,now+STUN_MS); title=['{name} wins the ball!',{name:dName}]; }
+      // The losing side's helper goes down with them.
+      const lostHelper=aWins?c.defenderHelperId:c.attackerHelperId;
+      if(lostHelper) this.stunMap.set(lostHelper,now+STUN_MS);
       this.duelLockUntil=now+STUN_MS+200;
     } else if(c.type==='block'){
       if(aWins&&this.shotSeq){
@@ -5053,6 +5094,7 @@ export default class GameScene extends Phaser.Scene {
       this._setActive(c.defenderRole,c.defenderId);
       if(eD?.body){ this.matter.body.setPosition(this.ball,{x:eD.body.position.x,y:eD.body.position.y}); this.matter.body.setVelocity(this.ball,{x:0,y:0}); }
       title=['{name} blocks the shot!',{name:dName}];
+      this.stunMap.set(c.attackerId,now+STUN_MS); // a failed shot leaves the shooter stunned too
     } else if(aWins){
       this._recordGoal(c.attackerRole,c.attackerId);
       this._onGoal(c.attackerRole==='A'?'a':'b');
@@ -5067,6 +5109,7 @@ export default class GameScene extends Phaser.Scene {
       this.possRole=c.defenderRole;
       this._setActive(c.defenderRole,c.defenderId);
       title=['{name} saves it!',{name:dName}];
+      this._stunShooter(c,now);
       const eK=this._entryById(c.defenderRole,c.defenderId);
       if(eK?.body) fx={...(fx||{}),save:{x:eK.body.position.x,y:eK.body.position.y}};
       this._stat(c.defenderRole,'saves',1,c.defenderId);
@@ -5075,6 +5118,13 @@ export default class GameScene extends Phaser.Scene {
     if(c.type==='shot') this.shotSeq=null;
     this.confrontation=null;
     this.confrontResult={title,outcome,until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS,fx};
+  }
+
+  /** A saved shot stuns whoever struck it (and the chainer, when the
+   *  keeper faced a chained shot). */
+  _stunShooter(c,now){
+    const ids=new Set([c.attackerId,this.shotSeq?.kickerId].filter(Boolean));
+    ids.forEach(id=>this.stunMap.set(id,now+STUN_MS));
   }
 
   _onGoal(scorer){
@@ -5676,7 +5726,7 @@ export default class GameScene extends Phaser.Scene {
       const sendStatics=staticKey!==this._lastStaticKey||now-(this._lastKeyframeAt??-1e9)>STATE_KEYFRAME_MS;
       if(sendStatics){ this._lastStaticKey=staticKey; this._lastKeyframeAt=now; }
       const rp=b=>({x:Math.round(b.position.x),y:Math.round(b.position.y)});
-      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},setPiece:this.setPiece?{role:this.setPiece.role,kind:this.setPiece.kind}:null,hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
+      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,attackerHelperId:this.confrontation.attackerHelperId||null,defenderHelperId:this.confrontation.defenderHelperId||null,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},setPiece:this.setPiece?{role:this.setPiece.role,kind:this.setPiece.kind}:null,hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
     }
   }
 
@@ -6084,14 +6134,20 @@ export default class GameScene extends Phaser.Scene {
     const oppStats=this._statsFor(oppRole,oppId);
     const side=(label,st)=>`<span class="conf-side"><span class="conf-who">${label}</span>${st?.element?this._elBadge(st.element):'<span class="el-badge">—</span>'}</span>`;
     const myCol=this._css3(this.role==='A'?this.teamColorA:this.teamColorB), oppCol=this._css3(this.role==='A'?this.teamColorB:this.teamColorA);
-    const infoKey=stats?`${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
+    // 2 vs 1: who's helping which side (see _duelHelper).
+    const myHelpId=amA?confrontation.attackerHelperId:confrontation.defenderHelperId;
+    const oppHelpId=amA?confrontation.defenderHelperId:confrontation.attackerHelperId;
+    const helpName=(role,id)=>{ const h=id&&this._statsFor(role,id); return h?(h.nickname||h.name):null; };
+    const myHelp=helpName(this.role,myHelpId), oppHelp=helpName(oppRole,oppHelpId);
+    const helpLine=(myHelp||oppHelp)?`<div class="conf-help">${[myHelp?tr('{name} helps you',{name:myHelp}):null,oppHelp?tr('{name} helps them',{name:oppHelp}):null].filter(Boolean).join(' · ')} — ${myHelp&&oppHelp?'2 vs 2':myHelp?'2 vs 1':'1 vs 2'}</div>`:'';
+    const infoKey=stats?`${myHelp}|${oppHelp}|${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
     const info=document.getElementById('confrontation-player-info');
     // Rewritten only when something in it changes (this runs every frame):
     // the wheel's glowing arrow would otherwise restart its animation.
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
       const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,68)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
-      info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}`:'';
+      info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}${helpLine}`:'';
     }
     // One button per technique this player has in the category — a player
     // with more than one of the same kind (see techniquesFor) can pick

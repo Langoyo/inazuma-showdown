@@ -371,4 +371,6 @@ export default {
   "Kick-off: tap a teammate to pass": "Saída de bola: toque num companheiro para passar",
   "Hide the choices to see the pitch": "Ocultar as opções para ver o campo",
   "Show the choices": "Mostrar as opções",
+  "{name} helps you": "{name} te ajuda",
+  "{name} helps them": "{name} ajuda eles",
 };

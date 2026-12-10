@@ -4,6 +4,23 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## 2 vs 1 duels; a saved or blocked shot stuns the shooter
+- **Helpers in dribble/tackle duels** (`_duelHelper`, `_helperMove`).
+  - When a duel starts, each side's nearest teammate within 110 px
+    (`DUEL_HELP_RADIUS`) of the two players joins it: 1 vs 1, 2 vs 1 or
+    2 vs 2. Keepers and stunned players never join.
+  - A helper plays the strongest technique of the duel's kind they can pay
+    for (spending the PT), or a normal action. Their power, with the same
+    element edge, is added to their side's.
+  - The duel panel says who helps whom ("X helps you · Y helps them — 2 vs
+    2"). The VS cards show each side's move plus the helper's.
+  - The losing side's helper is stunned along with the duelist. Helper ids
+    travel in the state, so the guest sees them too.
+- **A failed shot stuns the shooter:** a save stuns whoever struck it (the
+  kicker and, for a chained shot, the chainer); a clean block stuns the
+  shooter.
+- Tests: `duel-help.spec.js` (new).
+
 ## Every in-match overlay is see-through
 - All the HUD over the pitch is now see-through, not just the scoreboard
   and the PT/stamina panel:
