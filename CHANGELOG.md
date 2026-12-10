@@ -4,6 +4,24 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Runs stop ahead of the ball; see the ground around the pitch
+- **The automatic run after a drawn line stops 260 px ahead of the ball**
+  (`RUN_ON_MAX_AHEAD`, in `_runOnWaypoint`). It used to carry players on
+  into the box on their own. It still stops at the byline as before.
+- **Look past the pitch** (`VIEW_MARGIN`, 160 world px on every side).
+  - The camera can scroll past the touchlines and the run-off to show a bit
+    of each ground: the stands, the road, the trees.
+  - The pitch and where the ball can go are the same size as before.
+  - The stadiums are rendered again with that surround (`public/fields/`,
+    640×1090, same crop centre and scale).
+  - The drawn pitches get a speckled surround in their apron colour.
+- **Drawing during a shot** already worked. A test now covers it (a run drawn
+  while the strike is being decided). Lines are only cleared by the
+  kick-off after a goal.
+- Tests: `runs-and-view.spec.js` (new). `fields.spec.js` and the landscape
+  camera test are updated for the surround. The duel-panel test clicks
+  mid-pitch (a click near the top could land on the HUD).
+
 ## Closer-set eyes; duel buttons never pass; fold the duel panel
 - **Front view:** the eyes are two pixels apart instead of four (they read
   as too far apart).

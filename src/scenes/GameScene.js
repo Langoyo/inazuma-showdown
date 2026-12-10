@@ -31,6 +31,10 @@ const GOAL_CLICK_MARGIN = 80;
 // instead of jammed under the scoreboard or the PT bar. GOAL_DEPTH is how far
 // the goal box reaches back — a box is a far easier tap target than a line.
 const GOAL_RUNOFF       = 170;
+// How far past the touchlines and the run-off the camera may look: enough to
+// see a bit of each ground's surroundings (a stand, the road, the trees).
+// The pitch itself, and where the ball can go, stay the same size.
+const VIEW_MARGIN       = 160;
 const PICK_PAGE_SIZE    = 30;  // players per Browse Players page
 const PICK_LIST_MIN_H   = 150; // px: the card list's least height on a wide screen
 const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
@@ -431,6 +435,7 @@ const WANDER_PERIOD_Y  = 4300;  // ms
 // making ground toward the rival goal instead of turning back to formation.
 const RUN_ON_STEP = 170;   // how far ahead the next carry-on waypoint sits
 const RUN_ON_STOP = 150;   // stop running on once this close to the byline
+const RUN_ON_MAX_AHEAD = 260; // …or once this far ahead of the ball (it used to carry them into the box)
 
 // Duels trigger on proximity, not physical contact — see collision
 // categories below — with a slightly generous radius (bigger than the old
@@ -596,7 +601,7 @@ export default class GameScene extends Phaser.Scene {
     this.possRing=this.add.image(0,0,TEX.arrow).setScale(ART_SCALE).setTint(0xffd23f).setVisible(false).setDepth(7);
 
     // Camera setup: camera scrolls over the logical world
-    this.cameras.main.setBounds(0,this.WORLD_Y_MIN,this.FIELD_W,this.WORLD_Y_MAX-this.WORLD_Y_MIN);
+    this.cameras.main.setBounds(-VIEW_MARGIN,this.WORLD_Y_MIN-VIEW_MARGIN,this.FIELD_W+2*VIEW_MARGIN,this.WORLD_Y_MAX-this.WORLD_Y_MIN+2*VIEW_MARGIN);
     this.cameras.main.setSize(this.VP_W,this.VP_H);
     this.cameras.main.setZoom(this._fitZoom());
     this.cameras.main.scrollX=this.FIELD_W/2-this.VP_W/2;
@@ -1033,9 +1038,9 @@ export default class GameScene extends Phaser.Scene {
     // Every texture the match draws with is painted here, once: the pitch
     // (stripes, markings, goal nets, the darker run-off behind each goal),
     // the footballers, the ball and the markers — see gfx/pixelArt.js.
-    ensurePixelTextures(this,{fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH});
-    this._pitchLayout={fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH};
-    this.pitchImage=this.add.image(0,this.WORLD_Y_MIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
+    this._pitchLayout={fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH,margin:VIEW_MARGIN};
+    ensurePixelTextures(this,this._pitchLayout);
+    this.pitchImage=this.add.image(-VIEW_MARGIN,this.WORLD_Y_MIN-VIEW_MARGIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
     this.fieldId=DEFAULT_FIELD;
   }
   /** Puts the match on field `id` (see data/fields.js): a drawn theme at
@@ -1201,10 +1206,11 @@ export default class GameScene extends Phaser.Scene {
    *  clamp, which at zoom 1 reduces to [0, FIELD_W-VP_W] x [Y_MIN, Y_MAX-VP_H]. */
   _scrollLimits(){
     const z=this.cameras.main.zoom||1, dw=this.VP_W/z, dh=this.VP_H/z;
-    const minX=(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN+(dh-this.VP_H)/2;
+    // VIEW_MARGIN of the ground's surroundings on every side.
+    const M=VIEW_MARGIN, minX=-M+(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN-M+(dh-this.VP_H)/2;
     return {
-      minX, maxX:Math.max(minX,minX+this.FIELD_W-dw),
-      minY, maxY:Math.max(minY,minY+(this.WORLD_Y_MAX-this.WORLD_Y_MIN)-dh)
+      minX, maxX:Math.max(minX,minX+this.FIELD_W+2*M-dw),
+      minY, maxY:Math.max(minY,minY+(this.WORLD_Y_MAX-this.WORLD_Y_MIN)+2*M-dh)
     };
   }
 
@@ -4157,6 +4163,10 @@ export default class GameScene extends Phaser.Scene {
     const attackDir=this.role==='A'?-1:1;
     const goalY=this.role==='A'?0:this.FIELD_H;
     if(Math.abs(pos.y-goalY)<RUN_ON_STOP+WAYPOINT_RADIUS) return null;
+    // Far enough ahead of the ball: hold there instead of running on into
+    // the box on their own. The guest goes by the ball it draws.
+    const ball=(this._online()&&this.role==='B'&&this._clientBall)?this._clientBall:this.ball?.position;
+    if(ball&&(ball.y-pos.y)*(-attackDir)>RUN_ON_MAX_AHEAD) return null;
     return {x:pos.x,y:Phaser.Math.Clamp(pos.y+attackDir*RUN_ON_STEP,RUN_ON_STOP,this.FIELD_H-RUN_ON_STOP)};
   }
 

@@ -134,11 +134,11 @@ test.describe('the duel panel', () => {
     // With the choices showing, a tap on the pitch does nothing either…
     const box = await page.locator('#game-container canvas').boundingBox();
     await page.evaluate(() => { const s = window.__scene; s.confrontation.deadline = s.time.now + 60000; s.confrontation.attackerChoice = null; s.pendingChoice = null; });
-    await page.mouse.click(box.x + 60, box.y + 200);
+    await page.mouse.click(box.x + box.width / 2, box.y + 380);
     expect(await page.evaluate(() => window.__scene.queuedPass)).toBeNull();
     // …folded away, it lines up the pass.
     await page.click('#conf-collapse');
-    await page.mouse.click(box.x + 60, box.y + 200);
+    await page.mouse.click(box.x + box.width / 2, box.y + 380);
     expect(await page.evaluate(() => !!window.__scene.queuedPass || window.__scene.confrontation === null)).toBe(true);
   });
 });

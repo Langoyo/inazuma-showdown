@@ -532,16 +532,27 @@ const PITCH_THEMES = {
 // ---- pitch & goals -----------------------------------------------------------------
 /** The whole ground, run-off included, at half resolution: mown stripes, a
  *  light speckle, chunky white markings and the two goal nets. World layout
- *  in: { fieldW, fieldH, runoff, goalHalfWidth, goalDepth, paW, paH }. The
- *  image's top-left is world (0, -runoff). */
+ *  in: { fieldW, fieldH, runoff, goalHalfWidth, goalDepth, paW, paH, margin }.
+ *  `margin` (world px) of surround is added on every side, for the camera to
+ *  see past the pitch; the image's top-left is world (-margin, -runoff-margin). */
 function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
   const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
-  const H = FH + top * 2;
-  const tex = scene.textures.createCanvas(key, W, H);
+  const H = FH + top * 2, M = Math.round((L.margin || 0) / A);
+  const tex = scene.textures.createCanvas(key, W + 2 * M, H + 2 * M);
   const ctx = tex.getContext();
   const fill = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  // The surround the camera can see past the touchlines and the run-off:
+  // the apron's darker band colour, speckled. Then everything else is drawn
+  // offset by it.
+  if (M) {
+    fill(theme.apron[1], 0, 0, W + 2 * M, H + 2 * M);
+    let s2 = 7654321;
+    const r2 = () => ((s2 = (s2 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < (W + 2 * M) * (H + 2 * M) * 0.03; i++) fill(r2() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)', Math.floor(r2() * (W + 2 * M)), Math.floor(r2() * (H + 2 * M)));
+    ctx.translate(M, M);
+  }
 
   // Bands every 40 art px (80 world): mown stripes on grass, flat for themes
   // whose two colours match. The apron behind each goal has its own pair.
@@ -594,6 +605,7 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   for (const [ccx, ccy] of [[0, y0], [W, y0], [0, y1], [W, y1]]) arc(ccx, ccy, 5, (x, y) => y >= y0 && y <= y1);
 
   paintGoals(ctx, L);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
 }
@@ -620,18 +632,21 @@ function paintGoals(ctx, L) {
   }
 }
 
-/** A stadium field: `image` (a top-down render the size of the pitch
- *  texture, run-off included) with the game's own goals drawn on it, as
- *  texture `key`. Same size and placement as TEX.pitch. */
+/** A stadium field: `image` (a top-down render of the pitch, run-off and
+ *  `L.margin` of surround on every side) with the game's own goals drawn on
+ *  it, as texture `key`. Same size and placement as TEX.pitch. */
 export function makeFieldTexture(scene, key, image, L) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
-  const W = Math.round(L.fieldW / A), H = Math.round(L.fieldH / A) + Math.round(L.runoff / A) * 2;
+  const M = Math.round((L.margin || 0) / A);
+  const W = Math.round(L.fieldW / A) + 2 * M, H = Math.round(L.fieldH / A) + Math.round(L.runoff / A) * 2 + 2 * M;
   const tex = scene.textures.createCanvas(key, W, H);
   const ctx = tex.getContext();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0, W, H);
+  ctx.translate(M, M);
   paintGoals(ctx, L);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
 }
