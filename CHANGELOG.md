@@ -10,8 +10,8 @@ and how to run it, see [`README.md`](./README.md).
   - the duel panel (title, player and element wheel), the result banner,
     the "waiting for your rival" banner, the set-piece hint, the camera
     stick and the duel's VS cards get a glass background (`--hud-glass`);
-  - the VS backdrop is lighter;
-  - the in-match team panel is about 80% opaque.
+  - the VS backdrop is lighter.
+  The in-match team panel (formation and changes) stays fully opaque.
 - In-match buttons (Team, duel choices, ▾, camera pad) sit at 80% and come
   up to full on touch or hover.
 
