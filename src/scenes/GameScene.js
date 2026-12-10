@@ -6174,7 +6174,7 @@ export default class GameScene extends Phaser.Scene {
     // the wheel's glowing arrow would otherwise restart its animation.
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
-      const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,68)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
+      const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,44)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
       info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}${helpLine}`:'';
     }
     // One button per technique this player has in the category — a player

@@ -784,6 +784,16 @@
     #sub-button:hover, #sub-button:active, .conf-btn:hover, .conf-btn:active,
     #conf-collapse:hover, #conf-collapse:active,
     #scroll-controls button:hover, #scroll-controls button:active { opacity: 1; }
+    /* ---- Compact duel panel: small buttons in rows, costs inline, a
+       smaller wheel — it covers as little of the pitch as it can. */
+    #confrontation-ui { gap: 4px; }
+    #confrontation-title { font-size: 11px; padding: 3px 10px; }
+    #confrontation-player-info { font-size: 12px; padding: 3px 8px; }
+    .conf-matchup { font-size: 12px; gap: 6px; margin-top: 2px; }
+    #confrontation-timer-wrap { width: 180px; height: 6px; }
+    #confrontation-buttons, #conf-help-row { gap: 4px; width: min(96vw, 400px); max-width: none; }
+    .conf-btn.nes-btn { min-width: 0; font-size: 11px; padding: 3px 8px; line-height: 1.25; margin: 0; }
+    .conf-btn .cost { display: inline; font-size: 10px; margin: 0 0 0 5px; }
   </style>
 </head>
 <body>

@@ -4,6 +4,17 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## A uniform surround; a compact duel panel
+- **Drawn pitches:** the run-off behind each goal is one flat colour with the
+  same speckle as the surround past it. Its stripes used to show as bands
+  above and below the field.
+- **The duel panel is compact:**
+  - small buttons in rows, two or three across, with the PT cost inline;
+  - a smaller title, matchup line and element wheel (44 px), and a thinner
+    timer;
+  - the helper's row in the same style.
+  It covers about half as much of the pitch.
+
 ## 2 vs 1 duels; a saved or blocked shot stuns the shooter
 - **Helpers in dribble/tackle duels** (`_duelHelper`, `_helperMove`).
   - When a duel starts, each side's nearest teammate within 65 px

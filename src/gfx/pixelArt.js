@@ -561,7 +561,7 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
     fill(theme.apron[1], 0, 0, W + 2 * M, H + 2 * M);
     let s2 = 7654321;
     const r2 = () => ((s2 = (s2 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-    for (let i = 0; i < (W + 2 * M) * (H + 2 * M) * 0.03; i++) fill(r2() < 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.12)', Math.floor(r2() * (W + 2 * M)), Math.floor(r2() * (H + 2 * M)));
+    for (let i = 0; i < (W + 2 * M) * (H + 2 * M) * 0.03; i++) fill(r2() < 0.5 ? `rgba(255,255,255,${theme.speckle})` : `rgba(0,0,0,${theme.speckle})`, Math.floor(r2() * (W + 2 * M)), Math.floor(r2() * (H + 2 * M)));
     ctx.translate(M, M);
   }
 
@@ -571,8 +571,10 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   for (let y = 0; y < H; y++) {
     const onField = y >= top && y < top + FH;
     const light = Math.floor((y - top + BAND * 100) / BAND) % 2 === 0;
-    const [l, d] = onField ? theme.field : theme.apron;
-    fill(light ? l : d, 0, y, W, 1);
+    // Off the field (the run-off behind each goal) it's one flat colour,
+    // the same as the surround past it, so the outside reads as one piece.
+    if (!onField) { fill(theme.apron[1], 0, y, W, 1); continue; }
+    fill(light ? theme.field[0] : theme.field[1], 0, y, W, 1);
   }
   // Seeded noise (the same every load), used by the speckle and the extras.
   let seed = 1234567;
