@@ -597,6 +597,8 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
     }
   };
   const y0 = top, y1 = top + FH, cx = W / 2;
+  if (theme.court === 'basketball') paintCourt({ fill, hline, vline, rect, arc, LINE, W, L, y0, y1, cx, FH });
+  else {
   // Touchlines and goal lines, halfway line, centre circle and spot.
   rect(0, y0 - 1, W - 1, y1);
   hline(0, W, y0 + FH / 2);
@@ -616,11 +618,41 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   }
   // Corner arcs.
   for (const [ccx, ccy] of [[0, y0], [W, y0], [0, y1], [W, y1]]) arc(ccx, ccy, 5, (x, y) => y >= y0 && y <= y1);
+  }
 
   paintGoals(ctx, L);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
+}
+
+/** Basketball markings on the pitch (for the DS games' basketball court):
+ *  boundary, halfway line and centre circle, and at each end the key (the
+ *  field's penalty box, so fouls go by what's painted) with its free-throw
+ *  circle, the three-point line, and a hoop and backboard on the goal line. */
+function paintCourt({ fill, hline, vline, rect, arc, LINE, W, L, y0, y1, cx, FH }) {
+  const A = ART_SCALE;
+  rect(0, y0 - 1, W - 1, y1);
+  hline(0, W, y0 + FH / 2);
+  arc(cx - 0.5, y0 + FH / 2 - 0.5, Math.round(70 / A));
+  arc(cx - 0.5, y0 + FH / 2 - 0.5, Math.round(26 / A));
+  const paW = Math.round(L.paW / A), paH = Math.round(L.paH / A);
+  const r3 = Math.round(W * 0.42), side = Math.round(cx - r3 * 0.94), hoopR = 4;
+  for (const [line, dir] of [[y0, 1], [y1, -1]]) {
+    const far = line + dir * paH;
+    rect(cx - paW / 2, Math.min(line, far), cx + paW / 2, Math.max(line, far));
+    // Free-throw circle, solid outside the key.
+    arc(cx - 0.5, far, Math.round(paW / 2), (x, y) => (dir > 0 ? y >= far : y <= far));
+    // Three-point line: straight from the baseline, then the arc round the hoop.
+    const hy = line + dir * Math.round(30 / A);
+    const cut = hy + dir * Math.sqrt(Math.max(0, r3 * r3 - (cx - side) ** 2));
+    vline(side, Math.min(line, cut), Math.max(line, cut));
+    vline(W - side, Math.min(line, cut), Math.max(line, cut));
+    arc(cx - 0.5, hy, r3, (x, y) => (dir > 0 ? y >= cut : y <= cut) && x >= side && x <= W - side);
+    // Backboard and hoop.
+    fill(LINE, cx - 12, line + dir * 6 - 1, 24, 2);
+    arc(cx - 0.5, hy, hoopR, () => true);
+  }
 }
 
 /** The two goal nets, drawn onto a pitch-sized canvas (art pixels): a net
@@ -673,7 +705,7 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  *  so glows, stripes and patches survive but pixels are crisp. Then our own
  *  markings (in the field's line colour, with its penalty `box`) and goals
  *  go on top, and the run-off and surround are one flat colour. */
-export function makeRepaintedField(scene, key, image, L, box) {
+export function makeRepaintedField(scene, key, image, L, box, court) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
   const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
@@ -726,7 +758,7 @@ export function makeRepaintedField(scene, key, image, L, box) {
   const line = lines.length > 50 ? hex(avg(lines).map((v) => v * 0.6 + 255 * 0.4)) : '#f2f2f2';
   const cellAt = (i, j) => cells[Math.max(0, Math.min(CH - 1, j)) * CW + Math.max(0, Math.min(CW - 1, i))];
   const theme = {
-    field: [hex(pal[1]), hex(pal[1])], apron: [apron, apron], line, speckle: 0,
+    field: [hex(pal[1]), hex(pal[1])], apron: [apron, apron], line, speckle: 0, court,
     extra({ ctx, W: w }) {
       const img = ctx.createImageData(w, FH), d = img.data;
       for (let y = 0; y < FH; y++) for (let x = 0; x < w; x++) {

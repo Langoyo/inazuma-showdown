@@ -12,6 +12,8 @@ const STADIUM_BOX = { w: 0.589, h: 0.155 };
 // The DS stadiums' painted boxes, measured on their textures.
 const DS_BOX = { w: 0.578, h: 0.154 };
 const DS_BOX_S = { w: 0.55, h: 0.155 };
+// The basketball court's key, which is what its fouls go by.
+const COURT_KEY = { w: 0.34, h: 0.19 };
 
 export const FIELDS = [
   { id: 'classic', name: 'Classic', theme: 'classic' },
@@ -30,9 +32,9 @@ export const FIELDS = [
     ['mv02', 'Raimon Pitch 2', DS_BOX], ['mv08', 'Wild Pitch', DS_BOX_S], ['mv09', 'Brainwashing Pitch', DS_BOX],
     ['mv10', 'Otaku Pitch', DS_BOX], ['mv11', 'Shuriken Pitch', DS_BOX], ['mv12', 'Farm Pitch', DS_BOX],
     ['mv13', 'Kirkwood Pitch', DS_BOX], ['mv14', 'Warehouse Pitch', DS_BOX_S], ['mv06', 'Friendly Ground', DS_BOX],
-    ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Flash Facility: Steel', DS_BOX],
+    ['mv60', 'Basketball Court', COURT_KEY], ['mv81', 'Flash Facility: Steel', DS_BOX],
     ['mv85', 'Flash Facility: Wood', DS_BOX], ['mv89', 'Flash Facility: Rock', DS_BOX],
-  ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, repaint: true, image: `/fields/ds_${mv}.png`, box })),
+  ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, repaint: true, image: `/fields/ds_${mv}.png`, box, ...(mv === 'mv60' && { court: 'basketball' }) })),
   // The same from Inazuma Eleven 2's stadiums (its field table only has
   // Japanese names, so these are English renderings of them).
   ...[

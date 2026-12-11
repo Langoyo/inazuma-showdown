@@ -103,7 +103,7 @@ test.describe('fields', () => {
       const s = window.__scene, src = s.textures.get('px-field-ds-mv60').getSourceImage();
       return { key: s.pitchImage.texture.key, w: src.width, h: src.height, paW: s.PA_W };
     });
-    expect(r).toEqual({ key: 'px-field-ds-mv60', w: 640, h: 1090, paW: 960 * 0.55 });
+    expect(r).toEqual({ key: 'px-field-ds-mv60', w: 640, h: 1090, paW: 960 * 0.34 });
   });
 });
 
