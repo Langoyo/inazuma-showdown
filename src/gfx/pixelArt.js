@@ -751,6 +751,8 @@ export function makeRepaintedField(scene, key, image, L, box, court) {
   }
   pal.sort((a, b) => lum(a) - lum(b));
   const palL = pal.map(lum);
+  const cl = cells.map(lum), mean = cl.reduce((a, b) => a + b, 0) / cl.length;
+  const plain = Math.sqrt(cl.reduce((a, b) => a + (b - mean) ** 2, 0) / cl.length) < 4 && !court;
   // The run-off's colour, for it and everything past it.
   const out = [];
   for (let y = M + 4; y < M + top - 4; y += 3) for (let x = M; x < M + W; x += 3) out.push(at(x, y));
@@ -759,7 +761,7 @@ export function makeRepaintedField(scene, key, image, L, box, court) {
   const cellAt = (i, j) => cells[Math.max(0, Math.min(CH - 1, j)) * CW + Math.max(0, Math.min(CW - 1, i))];
   const theme = {
     field: [hex(pal[1]), hex(pal[1])], apron: [apron, apron], line, speckle: 0, court,
-    extra({ ctx, W: w }) {
+    extra({ ctx, W: w, fill, rnd }) {
       const img = ctx.createImageData(w, FH), d = img.data;
       for (let y = 0; y < FH; y++) for (let x = 0; x < w; x++) {
         // Bilinear colour from the cells, then dithered between its two
@@ -776,6 +778,22 @@ export function makeRepaintedField(scene, key, image, L, box, court) {
         const o = (y * w + x) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
       }
       ctx.putImageData(img, M, M + top);
+      // A plain ground (little change across it) gets the classic pitch's
+      // detail: mown stripes every 40 art px and a light speckle, on the
+      // field only so the outside stays flat.
+      // The basketball court: a wooden floor, boards 6 art px wide with
+      // staggered joints and a little grain.
+      if (court) {
+        for (let x = 0; x < w; x += 6) {
+          fill('rgba(0,0,0,0.08)', x, top, 1, FH);
+          for (let y = (x * 37) % 48; y < FH; y += 48) fill('rgba(0,0,0,0.10)', x, top + y, 6, 1);
+        }
+        for (let i = 0; i < w * FH * 0.02; i++) fill('rgba(255,255,255,0.06)', Math.floor(rnd() * w), top + Math.floor(rnd() * FH), 2, 1);
+      }
+      if (plain) {
+        for (let y = 0; y < FH; y += 80) fill('rgba(0,0,0,0.07)', 0, top + y + 40, w, Math.min(40, FH - y - 40));
+        for (let i = 0; i < w * FH * 0.03; i++) fill(rnd() < 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.10)', Math.floor(rnd() * w), top + Math.floor(rnd() * FH));
+      }
     },
   };
   const L2 = box ? { ...L, paW: L.fieldW * box.w, paH: L.fieldH * box.h } : L;
