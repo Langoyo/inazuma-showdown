@@ -810,36 +810,67 @@ export function makeRepaintedField(scene, key, image, L, box, court, opts = {}) 
       const hexP = rpal.map(hex);
       const ends = [[top - 1, -1], [top + FH, 1]]; // the row next to the goal line, and which way is away
       const gw = Math.round(L.goalHalfWidth * 2 / A) + 12, gx0 = Math.round(W / 2 - gw / 2);
-      if (opts.runoff === 'flowers') for (const [edge, dir] of ends) {
-        // Each side of the goal: a trimmed hedge, then a bed of orange
-        // flowers in rows.
-        const y = (dy, h) => (dir < 0 ? edge - dy - h + 1 : edge + dy);
-        for (const [x0, x1] of [[4, gx0 - 6], [gx0 + gw + 6, W - 4]]) {
-          fill('#2f6a24', x0, y(6, 9), x1 - x0, 9);
-          fill('#4f9a38', x0, y(6, 9), x1 - x0, 3);
-          for (let x = x0 + 2; x < x1 - 2; x += 6) fill('#6fba48', x, y(7, 1), 3, 1);
-          fill('#5a3a20', x0, y(18, 20), x1 - x0, 20);
-          fill('#3a2414', x0, y(18, 20) + (dir < 0 ? 0 : 19), x1 - x0, 1);
-          for (let r = 0; r < 3; r++) for (let x = x0 + 3 + (r % 2) * 4; x < x1 - 5; x += 8) {
-            const fy = y(20 + r * 6, 4);
-            fill('#2f6a24', x + 1, fy + 4, 2, 1);
-            fill('#f08850', x, fy, 4, 4); fill('#ffb070', x, fy, 2, 2); fill('#ffe070', x + 1, fy + 1, 2, 2);
+      // Around the whole pitch: behind the goals and down both sides.
+      const H2 = FH + 2 * top;
+      if (opts.runoff === 'flowers') {
+        // A trimmed hedge just outside the lines, then a bed of orange
+        // flowers in rows past it. Behind the goals they stop either side
+        // of the net; down the sides they run the full length.
+        const hedge = (x, y, w2, h2, vert) => {
+          fill('#2f6a24', x, y, w2, h2);
+          if (vert) { fill('#4f9a38', x, y, 3, h2); for (let yy = y + 2; yy < y + h2 - 2; yy += 6) fill('#6fba48', x + 1, yy, 1, 3); }
+          else { fill('#4f9a38', x, y, w2, 3); for (let xx = x + 2; xx < x + w2 - 2; xx += 6) fill('#6fba48', xx, y + 1, 3, 1); }
+        };
+        const bed = (x, y, w2, h2) => {
+          fill('#5a3a20', x, y, w2, h2);
+          fill('#3a2414', x, y, w2, 1); fill('#3a2414', x, y + h2 - 1, w2, 1); fill('#3a2414', x, y, 1, h2); fill('#3a2414', x + w2 - 1, y, 1, h2);
+          for (let r = 0, yy = y + 3; yy < y + h2 - 5; r++, yy += 6) for (let xx = x + 3 + (r % 2) * 4; xx < x + w2 - 5; xx += 8) {
+            fill('#2f6a24', xx + 1, yy + 4, 2, 1);
+            fill('#f08850', xx, yy, 4, 4); fill('#ffb070', xx, yy, 2, 2); fill('#ffe070', xx + 1, yy + 1, 2, 2);
           }
+        };
+        const G = 6, HG = 9, BD = 20;
+        // The frame: one hedge closing the far side of each end's beds, the
+        // side hedges running between them.
+        const farTop = top - (G + HG + 4 + BD + 4) - HG, farBot = top + FH + G + HG + 4 + BD + 4, fullH = farBot + HG - farTop;
+        const sx = [-G - HG, W + G];
+        for (const yy of [farTop, farBot]) hedge(sx[0], yy, W + 2 * (G + HG), HG, false);
+        for (const hx of sx) hedge(hx, farTop, HG, fullH, true);
+        // Down each side, two flower beds past the hedge.
+        for (const [b1, b2] of [[-G - HG - 4 - BD, -G - HG - 8 - 2 * BD], [W + G + HG + 4, W + G + HG + 8 + BD]]) {
+          bed(b1, farTop, BD, fullH); if (b2 > -M && b2 + BD < W + M) bed(b2, farTop, BD, fullH);
+        }
+        // Past the frame at each end, more beds across the full width.
+        const bx0 = -G - HG - 8 - 2 * BD, bw = W + 2 * (G + HG + 8 + 2 * BD);
+        for (let yy = farTop - 4 - BD; yy > -M - BD; yy -= BD + 4) bed(Math.max(-M + 4, bx0), yy, Math.min(bw, W + 2 * M - 8), BD);
+        for (let yy = farBot + HG + 4; yy < H2 + M; yy += BD + 4) bed(Math.max(-M + 4, bx0), yy, Math.min(bw, W + 2 * M - 8), BD);
+        // Behind each goal: a hedge by the goal line and a bed, either side of
+        // the net.
+        for (const [edge, dir] of ends) for (const [x0, x1] of [[-G, gx0 - 6], [gx0 + gw + 6, W + G]]) {
+          const y = (dy, h) => (dir < 0 ? edge - dy - h + 1 : edge + dy);
+          hedge(x0, y(G, HG), x1 - x0, HG, false);
+          bed(x0, y(G + HG + 4, BD), x1 - x0, BD);
         }
       }
-      if (opts.runoff === 'stones') for (const [edge, dir] of ends) {
-        // Rocks of a few sizes scattered behind each goal (none in the net).
+      if (opts.runoff === 'stones') {
+        // Rocks of a few sizes scattered over everything off the field (none
+        // on the lines or in the nets), boulders here and there.
         const rock = (x, yy, w2, h2) => {
           fill('rgba(0,0,0,0.22)', x + 1, yy + 2, w2, h2);
           fill('#7d6e4c', x, yy, w2, h2); fill('#a8986e', x + 1, yy, w2 - 2, Math.max(1, h2 >> 2)); fill('#5f5238', x, yy + h2 - 1, w2, 1);
         };
-        for (let i = 0; i < 14; i++) {
-          const big = rnd() < 0.35, w2 = big ? 9 : 5, h2 = big ? 6 : 4;
-          const x = 6 + Math.floor(rnd() * (W - 20)), dy = 6 + Math.floor(rnd() * (top - 18));
-          if (x + w2 > gx0 - 4 && x < gx0 + gw + 4) continue;
-          rock(x, dir < 0 ? edge - dy - h2 : edge + dy, w2, h2);
+        const clear = (x, yy, w2, h2) => {
+          if (x + w2 > -4 && x < W + 4 && yy + h2 > top - 4 && yy < top + FH + 4) return false; // the field
+          const gd = Math.round(L.goalDepth / A) + 4;
+          if (x + w2 > gx0 - 4 && x < gx0 + gw + 4 && ((yy + h2 > top - gd && yy < top) || (yy < top + FH + gd && yy + h2 > top + FH))) return false; // a net
+          return true;
+        };
+        const area = (W + 2 * M) * (H2 + 2 * M) - W * FH;
+        for (let i = 0; i < area / 900; i++) {
+          const r = rnd(), w2 = r < 0.08 ? 16 : r < 0.35 ? 9 : 5, h2 = r < 0.08 ? 11 : r < 0.35 ? 6 : 4;
+          const x = -M + Math.floor(rnd() * (W + 2 * M - w2)), yy = -M + Math.floor(rnd() * (H2 + 2 * M - h2));
+          if (clear(x, yy, w2, h2)) rock(x, yy, w2, h2);
         }
-        for (const bx of [10, W - 26]) rock(bx, dir < 0 ? edge - 34 : edge + 22, 16, 11);
       }
       // Pixel static on everything off the field: the surround and the
       // run-off.
