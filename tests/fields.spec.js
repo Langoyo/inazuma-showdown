@@ -15,7 +15,8 @@ test.describe('fields', () => {
   test('the Field menu lists every pitch, classic first and picked by default', async ({ page }) => {
     await waitForRosterLoaded(page);
     const opts = await page.locator('#field-select option').evaluateAll((os) => os.map((o) => o.value));
-    expect(opts).toEqual(['classic', 'raimon', 'royal', 'zeus', 'shopping', 'genesis', 'fuji', 'umbrella']);
+    expect(opts).toEqual(['classic', 'raimon', 'royal', 'zeus', 'shopping', 'genesis', 'fuji', 'umbrella',
+      ...['mv02', 'mv06', 'mv08', 'mv10', 'mv11', 'mv12', 'mv14', 'mv60', 'mv81', 'mv85', 'mv89'].map((m) => `ds-${m}`)]);
     await expect(page.locator('#field-select')).toHaveValue('classic');
   });
 
@@ -87,5 +88,18 @@ test.describe('fields', () => {
       return { field: s.fieldId, key: s.pitchImage.texture.key, paW: s.PA_W };
     });
     expect(r).toEqual({ field: 'classic', key: 'px-pitch', paW: 480 });
+  });
+
+  test('a field from the DS stadiums (the basketball court) loads at the game\'s layout, with its painted box', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    await page.selectOption('#field-select', 'ds-mv60');
+    await start(page);
+    await page.waitForFunction(() => window.__scene.fieldReady === true, { timeout: 10000 });
+    const r = await page.evaluate(() => {
+      const s = window.__scene, src = s.textures.get('px-field-ds-mv60').getSourceImage();
+      return { key: s.pitchImage.texture.key, w: src.width, h: src.height, paW: s.PA_W };
+    });
+    expect(r).toEqual({ key: 'px-field-ds-mv60', w: 640, h: 1090, paW: 960 * 0.55 });
   });
 });

@@ -4,6 +4,26 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Eleven fields from the DS game's stadiums
+- **New fields** (`src/data/fields.js`, `public/fields/ds_*.png`): Green
+  Ground, Sand Ground, Meadow, Striped Lawn, Sand-Edged Lawn, Teal Turf,
+  Worn Dirt, Basketball Court, Floodlit Turf, Stone Ground and Teal Arena.
+- **Where they come from:** the DS game's own match stadiums
+  (`data_iz/model/obj/mv_nsbtx.pkb`).
+  - The `.pkh` lists the entries of the `.pkb`; each entry is an
+    LZ10-compressed Nitro BTX0 texture set.
+  - Every stadium has a 128x256 texture holding a quarter of its pitch: the
+    halfway line at the top, the centre line on the right, the touchline on
+    the left, the goal line near the bottom.
+  - Each field mirrors that quarter four ways onto our layout. The touchline
+    and goal line are detected so they land on the pitch's real edges (to
+    within 2–3 px). The 80 px surround is in the run-off's colour.
+  - Their painted penalty boxes were measured, and fouls go by them.
+- The game files carry no stadium names, so these names describe the
+  ground; they're translated like the rest of the interface.
+- Tests: `fields.spec.js` (the full list; the basketball court loads at the
+  layout with its box).
+
 ## Tap the duel drawer's top to fold it
 - The drawer's top edge (handle and title) is no longer dragged: a tap there
   folds it, another opens it again, like ▾.

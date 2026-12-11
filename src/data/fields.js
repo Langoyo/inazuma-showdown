@@ -9,6 +9,9 @@
 // fouls are judged against is the one painted on the ground. The drawn
 // pitches use the game's own, smaller box.
 const STADIUM_BOX = { w: 0.589, h: 0.155 };
+// The DS stadiums' painted boxes, measured on their textures.
+const DS_BOX = { w: 0.578, h: 0.154 };
+const DS_BOX_S = { w: 0.55, h: 0.155 };
 
 export const FIELDS = [
   { id: 'classic', name: 'Classic', theme: 'classic' },
@@ -19,6 +22,16 @@ export const FIELDS = [
   { id: 'genesis', name: 'Alius Academy', theme: 'genesis' },
   { id: 'fuji', name: 'Fuji Forest', theme: 'fuji' },
   { id: 'umbrella', name: 'Umbrella Junior High', theme: 'umbrella' },
+  // From the DS game's own match stadiums: each pitch's quarter texture
+  // (model/obj/mv_nsbtx) mirrored four ways onto our layout, the surround in
+  // its run-off colour. The game files carry no stadium names, so these
+  // describe the ground. Their painted penalty box is the one fouls go by.
+  ...[
+    ['mv02', 'Green Ground', DS_BOX], ['mv06', 'Sand Ground', DS_BOX], ['mv08', 'Meadow', DS_BOX_S],
+    ['mv10', 'Striped Lawn', DS_BOX], ['mv11', 'Sand-Edged Lawn', DS_BOX], ['mv12', 'Teal Turf', DS_BOX],
+    ['mv14', 'Worn Dirt', DS_BOX_S], ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Floodlit Turf', DS_BOX],
+    ['mv85', 'Stone Ground', DS_BOX], ['mv89', 'Teal Arena', DS_BOX],
+  ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, image: `/fields/ds_${mv}.png`, box })),
 ];
 
 export const DEFAULT_FIELD = 'classic';
