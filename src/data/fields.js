@@ -32,7 +32,7 @@ export const FIELDS = [
     ['mv13', 'Kirkwood Pitch', DS_BOX], ['mv14', 'Warehouse Pitch', DS_BOX_S], ['mv06', 'Friendly Ground', DS_BOX],
     ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Flash Facility: Steel', DS_BOX],
     ['mv85', 'Flash Facility: Wood', DS_BOX], ['mv89', 'Flash Facility: Rock', DS_BOX],
-  ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, image: `/fields/ds_${mv}.png`, box })),
+  ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, repaint: true, image: `/fields/ds_${mv}.png`, box })),
   // The same from Inazuma Eleven 2's stadiums (its field table only has
   // Japanese names, so these are English renderings of them).
   ...[
@@ -55,14 +55,14 @@ export const FIELDS = [
     ['mv46', 'Training Hall: Horse 2', DS_BOX],
     ['mv47', 'Training Hall: Pumpkin 2', DS_BOX],
     ['mv48', 'Training Hall: Tea 2', DS_BOX],
-  ].map(([mv, name, box]) => ({ id: `ds2-${mv}`, name, image: `/fields/ds2_${mv}.png`, box })),
+  ].map(([mv, name, box]) => ({ id: `ds2-${mv}`, name, repaint: true, image: `/fields/ds2_${mv}.png`, box })),
   // And from Inazuma Eleven 3's (most of its pitches are the first two games').
   ...[
     ['mv03', 'Garshield Pitch', DS_BOX],
     ['mv07', 'Wildcat Stadium', DS_BOX],
     ['mv83', 'Training Hall: Boss', DS_BOX_S],
     ['mv84', 'Extra Training Hall', DS_BOX_S],
-  ].map(([mv, name, box]) => ({ id: `ds3-${mv}`, name, image: `/fields/ds3_${mv}.png`, box })),
+  ].map(([mv, name, box]) => ({ id: `ds3-${mv}`, name, repaint: true, image: `/fields/ds3_${mv}.png`, box })),
 ];
 
 export const DEFAULT_FIELD = 'classic';

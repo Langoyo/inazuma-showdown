@@ -579,7 +579,7 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   // Seeded noise (the same every load), used by the speckle and the extras.
   let seed = 1234567;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
-  if (theme.extra) theme.extra({ fill, rnd, W, H, top, FH });
+  if (theme.extra) theme.extra({ fill, rnd, W, H, top, FH, ctx, M });
   // A light speckle so the ground isn't flat.
   for (let i = 0; i < W * H * 0.03; i++) {
     const x = Math.floor(rnd() * W), y = Math.floor(rnd() * H);
@@ -662,6 +662,78 @@ export function makeFieldTexture(scene, key, image, L) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
+}
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** A DS stadium redrawn in our pixel art. `image` is its low-resolution
+ *  render (same layout as makeFieldTexture's); from it we only take colour:
+ *  the painted lines are dropped, the ground is averaged into 12-art-px cells,
+ *  reduced to a 4-colour palette and laid back down with ordered dithering,
+ *  so glows, stripes and patches survive but pixels are crisp. Then our own
+ *  markings (in the field's line colour, with its penalty `box`) and goals
+ *  go on top, and the run-off and surround are one flat colour. */
+export function makeRepaintedField(scene, key, image, L, box) {
+  if (scene.textures.exists(key)) return key;
+  const A = ART_SCALE;
+  const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
+  const M = Math.round((L.margin || 0) / A), TW = W + 2 * M, TH = FH + 2 * top + 2 * M;
+  const c = document.createElement('canvas'); c.width = TW; c.height = TH;
+  const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(image, 0, 0, TW, TH);
+  const px = cx.getImageData(0, 0, TW, TH).data;
+  const at = (x, y) => { const i = (y * TW + x) * 4; return [px[i], px[i + 1], px[i + 2]]; };
+  const lum = (p) => p[0] * 0.3 + p[1] * 0.59 + p[2] * 0.11;
+  const avg = (list) => { const s = [0, 0, 0]; for (const p of list) for (let k = 0; k < 3; k++) s[k] += p[k]; return s.map((v) => v / Math.max(1, list.length)); };
+  const hex = (p) => '#' + p.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
+  // Ground colour cells over the field, ignoring line pixels (well above the
+  // cell's median brightness).
+  const CELL = 12, CW = Math.ceil(W / CELL), CH = Math.ceil(FH / CELL), cells = [], lines = [];
+  for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+    const ps = [];
+    for (let y = j * CELL; y < Math.min(FH, (j + 1) * CELL); y++) for (let x = i * CELL; x < Math.min(W, (i + 1) * CELL); x++) ps.push(at(M + x, M + top + y));
+    // The darker half of the cell, so line pixels (and the soft halo the
+    // upscaled render leaves round them) don't tint the ground.
+    const byLum = ps.map((p) => [lum(p), p]).sort((a, b) => a[0] - b[0]), med = byLum[byLum.length >> 1][0];
+    cells.push(avg(byLum.slice(byLum.length >> 3, (byLum.length * 5) >> 3).map((e) => e[1])));
+    for (const [l, p] of byLum) if (l > med + 45) lines.push(p);
+  }
+  // Four-colour palette (k-means over the cells).
+  const sorted = [...cells].sort((a, b) => lum(a) - lum(b));
+  let pal = [0, 1, 2, 3].map((k) => sorted[Math.floor((k + 0.5) * sorted.length / 4)]);
+  for (let it = 0; it < 8; it++) {
+    const groups = pal.map(() => []);
+    for (const p of cells) { let b = 0, bd = 1e9; pal.forEach((q, k) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < bd) { bd = d; b = k; } }); groups[b].push(p); }
+    pal = pal.map((q, k) => (groups[k].length ? avg(groups[k]) : q));
+  }
+  pal.sort((a, b) => lum(a) - lum(b));
+  // The run-off's colour, for it and everything past it.
+  const out = [];
+  for (let y = M + 4; y < M + top - 4; y += 3) for (let x = M; x < M + W; x += 3) out.push(at(x, y));
+  const apron = hex(avg(out));
+  const line = lines.length > 50 ? hex(avg(lines).map((v) => v * 0.6 + 255 * 0.4)) : '#f2f2f2';
+  const cellAt = (i, j) => cells[Math.max(0, Math.min(CH - 1, j)) * CW + Math.max(0, Math.min(CW - 1, i))];
+  const theme = {
+    field: [hex(pal[1]), hex(pal[1])], apron: [apron, apron], line, speckle: 0,
+    extra({ ctx, W: w }) {
+      const img = ctx.createImageData(w, FH), d = img.data;
+      for (let y = 0; y < FH; y++) for (let x = 0; x < w; x++) {
+        // Bilinear colour from the cells, then dithered between its two
+        // nearest palette colours.
+        const fx = x / CELL - 0.5, fy = y / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+        const a = cellAt(i, j), b = cellAt(i + 1, j), e = cellAt(i, j + 1), f = cellAt(i + 1, j + 1);
+        const p = [0, 1, 2].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (e[k] * (1 - u) + f[k] * u) * v);
+        const ds = pal.map((q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
+        const order = [0, 1, 2, 3].sort((m, n) => ds[m] - ds[n]);
+        const d0 = Math.sqrt(ds[order[0]]), d1 = Math.sqrt(ds[order[1]]);
+        const t = d0 / Math.max(1e-6, d0 + d1); // 0 = right on the nearest
+        const q = pal[t * 2 * 16 > BAYER4[(y & 3) * 4 + (x & 3)] + 0.5 ? order[1] : order[0]];
+        const o = (y * w + x) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
+      }
+      ctx.putImageData(img, M, M + top);
+    },
+  };
+  const L2 = box ? { ...L, paW: L.fieldW * box.w, paH: L.fieldH * box.h } : L;
+  return makePitch(scene, L2, key, theme);
 }
 
 /** A drawn pitch in one of PITCH_THEMES, as texture `key`. */

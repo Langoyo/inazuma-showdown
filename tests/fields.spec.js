@@ -106,3 +106,22 @@ test.describe('fields', () => {
     expect(r).toEqual({ key: 'px-field-ds-mv60', w: 640, h: 1090, paW: 960 * 0.55 });
   });
 });
+
+test('a DS stadium is redrawn in pixel art: one flat colour outside the field, a dithered palette inside', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__scene);
+  const r = await page.evaluate(async () => {
+    const s = window.__scene; s._applyField('ds2-mv27');
+    for (let i = 0; i < 100 && !s.fieldReady; i++) await new Promise((res) => setTimeout(res, 50));
+    const c = s.textures.get('px-field-ds2-mv27').getSourceImage(), ctx = c.getContext('2d');
+    const px = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data).join();
+    // Corners of the surround, the run-off beside a goal, and a touchline-side strip.
+    const outside = new Set([px(2, 2), px(c.width - 3, 2), px(2, c.height - 3), px(30, 120), px(c.width - 30, 400), px(400, 100)]);
+    const colours = new Set();
+    const d = ctx.getImageData(100, 300, 60, 200).data; // ground between the touchline and the box
+    for (let i = 0; i < d.length; i += 4) colours.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+    return { outside: outside.size, inside: colours.size };
+  });
+  expect(r.outside).toBe(1);
+  expect(r.inside).toBeLessThanOrEqual(4); // the 4-colour palette
+});

@@ -4,6 +4,10 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## DS stadiums redrawn in pixel art
+- The DS stadium pitches are no longer the games' blurry low-resolution renders stretched up: each is redrawn in the game's own pixel art at load (`makeRepaintedField`). Its colours are averaged into cells (darker half of each, so the painted lines don't tint them), reduced to a 4-colour palette and laid down with 4×4 ordered dithering, so glows, stripes and patches survive, crisp. Our own markings go on top in the field's line colour, with its penalty box.
+- Outside the field is one flat colour: the run-off behind the goals and everything the camera sees past the pitch.
+
 ## Inazuma Eleven 3 stadiums and emblems
 - 4 more stadiums from Inazuma Eleven 3 (Garshield Pitch, Wildcat Stadium and two training halls); its other pitches are the first two games'.
 - 141 more emblems from Inazuma Eleven 3 in the emblem picker (numbered from 400: 400 + their index in IE3's `po_e`); its other 100 are already there.
