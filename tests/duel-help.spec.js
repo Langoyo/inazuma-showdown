@@ -42,11 +42,12 @@ test.describe('2 vs 1 duels', () => {
       const orig = Math.random; Math.random = () => 0; // aWins when random < share
       s._prepareConfrontReveal(s.time.now);
       Math.random = orig;
-      const dMove = c.reveal.d.move;
+      const dMove = c.reveal.d2?.move, d2Name = c.reveal.d2?.name;
       s._applyConfrontOutcome(s.time.now);
-      return { dMove, spent: before - hs.sp, hasTech, helperStunned: s._isStunned(ids.hId, s.time.now), defStunned: s._isStunned(ids.dId, s.time.now), helperName: hs.name };
+      return { dMove, d2Name, spent: before - hs.sp, hasTech, helperStunned: s._isStunned(ids.hId, s.time.now), defStunned: s._isStunned(ids.dId, s.time.now), helperName: hs.name };
     }, ids);
-    expect(r.dMove).toContain(`(${r.helperName})`);
+    expect(r.d2Name).toBe(r.helperName); // the helper's own card
+    expect(r.dMove).toBeTruthy();
     if (r.hasTech) expect(r.spent).toBeGreaterThan(0);
     expect(r.defStunned).toBe(true);
     expect(r.helperStunned).toBe(true);
@@ -100,4 +101,30 @@ test('a saved shot stuns the shooter', async ({ page }) => {
     return s._isStunned(shooter.id, s.time.now);
   });
   expect(r).toBe(true);
+});
+
+test('the VS screen shows every player in the duel, each card with its own move, all on screen', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await startMatch(page);
+  await page.evaluate(() => {
+    const s = window.__scene;
+    const a = s.teamA.find((e) => e.slot === 9), ah = s.teamA.find((e) => e.slot === 8);
+    const d = s.teamB.find((e) => e.slot === 5), dh = s.teamB.find((e) => e.slot === 6);
+    s.matter.body.setPosition(a.body, { x: 480, y: 760 }); s.matter.body.setPosition(d.body, { x: 480, y: 740 });
+    s.matter.body.setPosition(ah.body, { x: 520, y: 760 }); s.matter.body.setPosition(dh.body, { x: 440, y: 740 });
+    s._setActive('A', a.id); s._setActive('B', d.id); s.possRole = 'A'; s.stunMap.clear();
+    s._startConfront('duel', 'A', 'B', s.time.now);
+    const c = s.confrontation; c.attackerChoice = 'normal'; c.attackerHelperChoice = 'normal'; c.defenderChoice = 'normal'; c.defenderHelperChoice = 'normal';
+    s._prepareConfrontReveal(s.time.now);
+  });
+  await page.waitForTimeout(300);
+  const cards = await page.evaluate(() => ['a', 'a2', 'd', 'd2'].map((k) => {
+    const el = document.getElementById(`duel-card-${k}`), r = el.getBoundingClientRect();
+    return { k, shown: getComputedStyle(el).display !== 'none', move: el.querySelector('.duel-move').textContent, inside: r.left >= 0 && r.right <= innerWidth };
+  }));
+  for (const c of cards) {
+    expect(c.shown).toBe(true);
+    expect(c.move).toMatch(/Normal/);
+    expect(c.inside).toBe(true);
+  }
 });

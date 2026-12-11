@@ -132,6 +132,8 @@ const STUN_MS           = 2500;  // how long the loser is frozen after a duel
 // their move's power added to their side's. Each side picks its helper's
 // move too (the AI by its level); one not picked in time is a normal action.
 const DUEL_HELP_RADIUS  = 65;
+const CHOICES_PER_PAGE  = 4;
+const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
 // player, not the burn rate. Tuned against the roster's average FP (~150)
@@ -710,6 +712,10 @@ export default class GameScene extends Phaser.Scene {
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
     // their shared container instead of a single fixed button.
+    document.getElementById('conf-pager').addEventListener('pointerdown',(e)=>{
+      const pg=e.target.closest('[data-page]'); if(!pg) return;
+      e.stopPropagation(); if(!pg.disabled) this._techPage=(this._techPage||0)+parseInt(pg.dataset.page,10);
+    });
     document.getElementById('conf-tech-list').addEventListener('pointerdown',(e)=>{
       const btn=e.target.closest('.conf-btn'); if(!btn||btn.disabled) return;
       e.stopPropagation();
@@ -717,6 +723,8 @@ export default class GameScene extends Phaser.Scene {
     });
     // The helper's move (2 vs 1): its own row of buttons (see _updateConfrontUI).
     document.getElementById('conf-help-row').addEventListener('pointerdown',(e)=>{
+      const pg=e.target.closest('[data-hpage]');
+      if(pg){ e.stopPropagation(); if(!pg.disabled) this._helpPage=(this._helpPage||0)+parseInt(pg.dataset.hpage,10); return; }
       const btn=e.target.closest('[data-hidx]'); if(!btn||btn.disabled) return;
       e.stopPropagation();
       const v=btn.dataset.hidx, choice=v==='normal'?'normal':{tech:parseInt(v,10)};
@@ -4700,7 +4708,7 @@ export default class GameScene extends Phaser.Scene {
     const st=this._statsFor(role,id); if(!st) return null;
     const tech=this._tryTech(st,cat,choice);
     const power=(tech?tech.power:NORMAL_ACTION_POWER)*Math.pow(st[STAT_FIELD_FOR_TECH[cat]],STAT_POWER_EXPONENT)*this._aiStatMul(role);
-    return {id,name:st.name,move:tech?tech.name:null,power};
+    return {id,name:st.name,move:tech?tech.name:null,element:this._moveElement(st,tech),power};
   }
 
   _posOf(e){ return e.body?e.body.position:e.gfx; }
@@ -5006,7 +5014,8 @@ export default class GameScene extends Phaser.Scene {
     const aSum=aP+(aHelp?aHelp.power*(elEdge>0?ELEMENT_EDGE:1):0), dSum=dP+(dHelp?dHelp.power*(elEdge<0?ELEMENT_EDGE:1):0);
     const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aSum/(aSum+dSum);
     const withHelp=(name,h)=>h?`${name} + ${h.move||'Normal'} (${h.name})`:name;
-    const aTN=withHelp(seq?this._shotMoveName():(aTech?aTech.name:'Normal'),aHelp), dTN=withHelp(dTech?dTech.name:'Normal',dHelp);
+    const aOwnTN=seq?this._shotMoveName():(aTech?aTech.name:'Normal'), dOwnTN=dTech?dTech.name:'Normal';
+    const aTN=withHelp(aOwnTN,aHelp), dTN=withHelp(dOwnTN,dHelp);
     // Visual flourish data for whoever actually used a supertechnique —
     // rendered identically on host and client from the synced result.
     const eAtk=this._entryById(c.attackerRole,c.attackerId), eDef=this._entryById(c.defenderRole,c.defenderId);
@@ -5024,8 +5033,11 @@ export default class GameScene extends Phaser.Scene {
       // ids ride along so _renderDuelReveal can show each side's portrait —
       // this object goes over the wire as-is (see sendState), so a real
       // opponent sees the same card either way.
-      a:{id:c.attackerId,name:as.name,move:aTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
-      d:{id:c.defenderId,name:ds.name,move:dTN,winner:!aWins,element:dEl,edge:elEdge<0,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)}
+      a:{id:c.attackerId,name:as.name,move:aOwnTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
+      d:{id:c.defenderId,name:ds.name,move:dOwnTN,winner:!aWins,element:dEl,edge:elEdge<0,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)},
+      // 2 vs 1: the helpers' own cards, each with the move they played.
+      a2:aHelp?{id:aHelp.id,name:aHelp.name,move:aHelp.move||'Normal',winner:aWins,element:aHelp.element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}:null,
+      d2:dHelp?{id:dHelp.id,name:dHelp.name,move:dHelp.move||'Normal',winner:!aWins,element:dHelp.element,edge:false,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)}:null
     };
   }
 
@@ -5583,7 +5595,7 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); this._drawPaths(); this._subPanelTick(); }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -6091,12 +6103,17 @@ export default class GameScene extends Phaser.Scene {
       card.querySelector('.duel-portrait').style.cssText=av.style;
       card.querySelector('.duel-portrait').textContent=av.inner;
       card.querySelector('.duel-who').innerHTML=`${d.name}${el}`;
-      card.querySelector('.duel-move').textContent=d.move==='Normal'?this._normalActionLabel(rv.type,pre==='a'):d.move;
+      card.querySelector('.duel-move').textContent=d.move==='Normal'?this._normalActionLabel(rv.type,pre[0]==='a'):d.move;
       card.classList.toggle('winner',lit&&d.winner);
       card.classList.toggle('loser',lit&&!d.winner);
     };
     const lit=!!rv.lit;
     side('a',rv.a,lit); side('d',rv.d,lit);
+    for(const pre of ['a2','d2']){
+      const card=document.getElementById(`duel-card-${pre}`); if(!card) continue;
+      card.style.display=rv[pre]?'block':'none';
+      if(rv[pre]) side(pre,rv[pre],lit);
+    }
     // Rebuilt only when the matchup changes: this runs every frame, and a
     // fresh SVG each time would restart the glowing arrow's animation.
     const vs=document.getElementById('duel-vs'), key=`${rv.a.element}|${rv.d.element}|${rv.a.color}|${rv.d.color}`;
@@ -6182,7 +6199,18 @@ export default class GameScene extends Phaser.Scene {
     // whichever they want, not just whichever happens to be "the" one.
     const techWrap=document.getElementById('conf-tech-list'); techWrap.innerHTML='';
     const techs=stats?techniquesFor(stats,techId):[];
+    // A 2x2 grid of choices, the normal action first; more than four go on
+    // pages (◂ ▸). The page is kept per confrontation.
+    const ck=this._confKey(confrontation);
+    if(this._techPageKey!==ck){ this._techPageKey=ck; this._techPage=0; }
+    const options=['normal',...techs.map((_,i)=>i)];
+    const pages=Math.max(1,Math.ceil(options.length/CHOICES_PER_PAGE));
+    this._techPage=Phaser.Math.Clamp(this._techPage||0,0,pages-1);
+    const shown=new Set(options.slice(this._techPage*CHOICES_PER_PAGE,(this._techPage+1)*CHOICES_PER_PAGE));
+    normalBtn.style.display=shown.has('normal')?'block':'none';
+    this._renderPager(document.getElementById('conf-pager'),this._techPage,pages,'page');
     techs.forEach((tech,idx)=>{
+      if(!shown.has(idx)) return;
       const btn=document.createElement('button');
       btn.className='conf-btn nes-btn'; btn.dataset.idx=idx;
       // The technique's own element (its type), which needn't be the player's.
@@ -6197,6 +6225,60 @@ export default class GameScene extends Phaser.Scene {
     const rem=Math.max(0,confrontation.deadline-now);
     document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
   }
+  /** Keeps the in-match HUD from overlapping itself, whatever the screen.
+   *  Top: the result and "waiting" banners go under the scoreboard, and the
+   *  corner badges stop short of it. Bottom: the duel panel and the
+   *  set-piece hint sit above whatever is down there in their way (the
+   *  PT/stamina panel, the camera pad, Team). A duel panel too tall for the
+   *  room left goes to columns (wide screens), then drops the element wheel. */
+  _layoutHud(){
+    const $=id=>document.getElementById(id);
+    const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none';
+    const H=window.innerHeight, W=window.innerWidth, GAP=6;
+    const sb=$('scoreboard'), sbr=shown(sb)?sb.getBoundingClientRect():null;
+    let top=sbr?sbr.bottom+GAP:8;
+    if(sbr){
+      const badge=$('mode-badge'), room=$('room-ui');
+      if(badge) badge.style.maxWidth=`${Math.max(40,W-sbr.right-GAP-8)}px`;
+      if(room) room.style.maxWidth=`${Math.max(40,sbr.left-GAP-8)}px`;
+    }
+    const topUnderScore=top;
+    const banners=['confrontation-result','pause-wait-banner'].map($).filter(Boolean);
+    banners.forEach(el=>el.classList.remove('hud-yield'));
+    for(const el of banners){
+      el.style.top=`${top}px`;
+      if(shown(el)) top=el.getBoundingClientRect().bottom+GAP;
+    }
+    // What's along the bottom, as [left, right, top] boxes.
+    const bottoms=[];
+    for(const el of [$('sp-bar-wrap'),$('sub-button'),$('joy-base'),$('wasd-pad')]) if(shown(el)){ const r=el.getBoundingClientRect(); if(r.width&&r.height) bottoms.push(r); }
+    const above=(left,right)=>{ let y=H; for(const r of bottoms) if(r.right>left&&r.left<right) y=Math.min(y,r.top); return H-y+GAP; };
+    const hint=$('setpiece-hint');
+    if(shown(hint)){ const r=hint.getBoundingClientRect(); hint.style.bottom=`${above(r.left,r.right)}px`; }
+    const panel=$('confrontation-ui');
+    if(shown(panel)){
+      const modes=W>=700?[[],['wide'],['wide','tight'],['tight']]:[[],['tight']];
+      const apply=m=>{ panel.classList.toggle('wide',m.includes('wide')); panel.classList.toggle('tight',m.includes('tight')); const r=panel.getBoundingClientRect(); const b=above(r.left,r.right); panel.style.bottom=`${b}px`; return H-b-panel.offsetHeight; };
+      // The first layout that fits under the banners; failing that, under
+      // the scoreboard alone, the banners giving way while you choose;
+      // failing that too, whichever layout is shortest.
+      let ok=modes.find(m=>apply(m)>=top);
+      if(!ok){
+        banners.forEach(el=>el.classList.add('hud-yield'));
+        ok=modes.find(m=>apply(m)>=topUnderScore);
+      }
+      if(!ok){ let best=modes[0],bestTop=-Infinity; for(const m of modes){ const t=apply(m); if(t>bestTop){ bestTop=t; best=m; } } apply(best); }
+    }
+  }
+  /** ◂ n/N ▸ under a choice grid, or nothing when it all fits on one page.
+   *  The buttons carry data-<attr>="-1"/"1" (see the listeners in create). */
+  _renderPager(el,page,pages,attr){
+    if(!el) return;
+    if(pages<=1){ if(el.innerHTML) el.innerHTML=''; el.style.display='none'; return; }
+    const html=`<button class="conf-btn nes-btn" data-${attr}="-1"${page<=0?' disabled':''}>◂</button><span>${page+1}/${pages}</span><button class="conf-btn nes-btn" data-${attr}="1"${page>=pages-1?' disabled':''}>▸</button>`;
+    if(el.dataset.html!==html){ el.dataset.html=html; el.innerHTML=html; }
+    el.style.display='flex';
+  }
   /** Which confrontation this is, for remembering a pick across frames. */
   _confKey(c){ return c?`${c.type}|${c.attackerId}|${c.defenderId}`:''; }
   /** 2 vs 1: your helper's own row — their name, a normal action and a
@@ -6208,11 +6290,20 @@ export default class GameScene extends Phaser.Scene {
     const isTech=(i)=>pick&&typeof pick==='object'&&pick.tech===i;
     const btn=(v,label,disabled,on)=>`<button class="conf-btn nes-btn${on?' is-primary':''}" data-hidx="${v}"${disabled?' disabled':''}>${label}</button>`;
     const techs=techniquesFor(hs,cat);
+    // Same 2x2 grid and pages as the main choices.
+    const ck=this._confKey(c);
+    if(this._helpPageKey!==ck){ this._helpPageKey=ck; this._helpPage=0; }
+    const options=['normal',...techs.map((_,i)=>i)];
+    const pages=Math.max(1,Math.ceil(options.length/CHOICES_PER_PAGE));
+    this._helpPage=Phaser.Math.Clamp(this._helpPage||0,0,pages-1);
+    const shown=options.slice(this._helpPage*CHOICES_PER_PAGE,(this._helpPage+1)*CHOICES_PER_PAGE);
+    const pager=pages>1?`<div class="conf-pager"><button class="conf-btn nes-btn" data-hpage="-1"${this._helpPage<=0?' disabled':''}>◂</button><span>${this._helpPage+1}/${pages}</span><button class="conf-btn nes-btn" data-hpage="1"${this._helpPage>=pages-1?' disabled':''}>▸</button></div>`:'';
     const html=`<div class="conf-help-who">${tr('{name} (helping)',{name:hs.nickname||hs.name})} — PT ${Math.round(hs.sp)}/${Math.round(hs.maxSP)}</div>`
-      +btn('normal',this._normalActionLabel('duel',cat==='dribble'),false,pick==='normal')
-      +techs.map((t,i)=>btn(i,`${t.name}<span class="cost">${t.element?`${this._elBadge(t.element)} · `:''}${t.cost} PT</span>`,hs.sp<t.cost,isTech(i))).join('');
+      +shown.map(o=>o==='normal'?btn('normal',this._normalActionLabel('duel',cat==='dribble'),false,pick==='normal')
+        :btn(o,`${techs[o].name}<span class="cost">${techs[o].element?`${this._elBadge(techs[o].element)} · `:''}${techs[o].cost} PT</span>`,hs.sp<techs[o].cost,isTech(o))).join('')
+      +pager;
     if(row.dataset.html!==html){ row.dataset.html=html; row.innerHTML=html; }
-    row.style.display='flex';
+    row.style.display='grid';
   }
 
   _syncGfx(){

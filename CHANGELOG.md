@@ -4,6 +4,26 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## A 2x2 choice grid; no HUD overlaps; every duelist's card in the VS screen
+- **Duel choices are a 2x2 grid of equal boxes** (`CHOICES_PER_PAGE`): the
+  normal action first, then the techniques. More than four go on pages
+  (◂ 1/2 ▸). The helper's row in a 2 vs 1 works the same way.
+- **Nothing in the in-match HUD overlaps** (`_layoutHud`, about 7 times a
+  second).
+  - The result and "waiting" banners sit under the scoreboard, and the
+    corner badges stop short of it (with an ellipsis).
+  - The duel panel and the set-piece hint sit above whatever is at the
+    bottom in their way: the PT/stamina panel, the camera pad, Team.
+  - A duel panel too tall for the room goes to columns (wide screens), then
+    drops the element wheel; failing that, the banners give way while you
+    choose.
+- **The VS screen shows everyone in the duel:** each side's duelist and, in
+  a 2 vs 1, their helper below, each card with the move they played. The
+  cards are a little narrower so all four fit on a phone.
+- Tests: `hud-layout.spec.js` (new: no overlaps at four screen sizes, in
+  open play and in a 2 vs 2 duel; the grid and its pages) and
+  `duel-help.spec.js` (all four VS cards on screen).
+
 ## A uniform surround; a compact duel panel
 - **Drawn pitches:** the run-off behind each goal is one flat colour with the
   same speckle as the surround past it. Its stripes used to show as bands
