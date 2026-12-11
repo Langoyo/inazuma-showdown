@@ -9,6 +9,10 @@ and how to run it, see [`README.md`](./README.md).
   reaches 55 px back (`GOAL_DEPTH` 90 → 55). The goal sensors, the shooting
   area, the aim limits and the keeper's post-to-post cover all follow the
   width; the drawn goal area widens with it.
+- **The keeper is tuned to the wider goal:** their reach (full within
+  `KEEPER_REACH_FULL`, gone at `KEEPER_REACH_MAX`) scales with the goal's
+  width, so a far-corner shot from the edge of the box is still about 75%
+  in reach, as before; dead centre is 100%.
 - Tests: `shooting.spec.js` (the clamped aim) and `fields.spec.js` (the net's
   back bar) updated.
 

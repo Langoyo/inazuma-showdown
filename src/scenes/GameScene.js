@@ -90,8 +90,11 @@ const SHOT_CONE_HALF      = 16;   // how wide the drawn cone is at the goal (vis
 // The keeper's save power scales with how close they are to the shot's line:
 // full within KEEPER_REACH_FULL, fading to nothing at KEEPER_REACH_MAX. A
 // keeper behind the kicker (dribbled past) can't get there at all.
-const KEEPER_REACH_FULL   = 20;
-const KEEPER_REACH_MAX    = 150;
+// Scaled with the goal's width (tuned at 70 px half-width): a wider goal
+// gets a keeper who covers as much of it.
+const KEEPER_REACH_SCALE  = GOAL_HALF_WIDTH/70;
+const KEEPER_REACH_FULL   = Math.round(20*KEEPER_REACH_SCALE);
+const KEEPER_REACH_MAX    = Math.round(150*KEEPER_REACH_SCALE);
 // Keepers stand on the line from the middle of their goal to the ball —
 // between the two — this far out: a step off the line with the ball close,
 // further to narrow the angle when it's far. Sideways they cover the whole
