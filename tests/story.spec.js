@@ -69,6 +69,8 @@ test.describe('story mode', () => {
     await page.click('[data-story-action="play"]');
     await page.waitForFunction(() => window.__scene.matchStarted === true, { timeout: 10000 });
     await expect(page.locator('#score-name-b')).toHaveText('Royal Academy');
+    // Played on the ground it was in the game: Raimon's own.
+    expect(await page.evaluate(() => window.__scene.fieldId)).toBe('raimon');
     await finish(page, 0, 1);
     await expect(page.locator('.story-step.current')).toContainText('Royal Academy');
     await expect(page.locator('[data-story-action="play"]')).toHaveText('Try again: vs Royal Academy');
@@ -79,6 +81,17 @@ test.describe('story mode', () => {
     await expect(page.locator('.story-step.won').first()).toContainText('3–1');
     await expect(page.locator('.story-step.current')).toContainText('Occult');
     await expect(page.locator('.story-head')).toContainText('1/10');
+  });
+
+  test('every field a story step names exists', async ({ page }) => {
+    await waitForRosterAtModeSelect(page);
+    const bad = await page.evaluate(async () => {
+      const { STORY_RUNS } = await import('/src/data/story.js');
+      const { FIELDS } = await import('/src/data/fields.js');
+      const ids = new Set(FIELDS.map((f) => f.id));
+      return STORY_RUNS.flatMap((r) => r.steps.filter((st) => st.field && !ids.has(st.field)).map((st) => `${r.id}: ${st.team} → ${st.field}`));
+    });
+    expect(bad).toEqual([]);
   });
 
   test('the difficulty picked above the run list applies to every match of the run, even across reloads', async ({ page }) => {

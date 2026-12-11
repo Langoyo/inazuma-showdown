@@ -3326,7 +3326,8 @@ export default class GameScene extends Phaser.Scene {
     this._setAiLevel(st.aiLevel);
     if(st.halfLengthS){ this.halfLengthS=st.halfLengthS; this.matchClock.secondsRemaining=this.halfLengthS; this._renderClock(this.matchClock); }
     document.getElementById('story-panel').style.display='none';
-    this._startMatch(st.mySquad,this._rivalSquadPayload());
+    // On that match's own ground from the game, when the story names one.
+    this._startMatch(step.field?{...st.mySquad,field:step.field}:st.mySquad,this._rivalSquadPayload());
   }
   /** Called from _showFullTime. Level games go to golden-goal overtime
    *  (story isn't a league), so there's always a winner. */

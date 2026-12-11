@@ -4,6 +4,13 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Story matches on their own grounds
+- Each story match is played where it was in the game, when we have that ground (`field` on a step in `story.js`; the rest go on your own pick):
+  - IE1: Raimon's ground for the Royal practice match, Raimon Pitch 2 for Occult, then Wild, Brainwashing and Otaku's pitches, Royal Academy for the regional final, Shuriken, Farm and Kirkwood's at the Nationals and Zeus Stadium for the final.
+  - IE2: Raimon for Gemini Storm, Cloister Divinity (Epsilon), Alpine (Diamond Dust), Fauxshore (Prominence), Mary Times (Chaos), the Alius stone chamber (Dark Emperors) and the Star Apostle pitch (Genesis).
+  - IE3: Zeus Stadium for the Asia preliminaries, Wildcat Stadium on Liocott Island, Garshield's pitch against The Empire.
+  - GO1: Alpine's and Kirkwood's own pitches.
+
 ## DS stadiums redrawn in pixel art
 - The DS stadium pitches are no longer the games' blurry low-resolution renders stretched up: each is redrawn in the game's own pixel art at load (`makeRepaintedField`). Its colours are averaged into cells (darker half of each, so the painted lines don't tint them), softened (three 3×3 blur passes over 20-px cells), reduced to a 4-colour palette and laid down by brightness along that palette's dark-to-light ramp with 4×4 ordered dithering, so the ground shades gently with no abrupt colour edges, so glows, stripes and patches survive, crisp. Our own markings go on top in the field's line colour, with its penalty box.
 - The basketball court has basketball markings instead of football ones (`paintCourt`): boundary, halfway line and centre circles, and at each end the key with its free-throw circle, the three-point line and a hoop. The key is its penalty box (34% × 19% of the field), so fouls go by what's painted.
