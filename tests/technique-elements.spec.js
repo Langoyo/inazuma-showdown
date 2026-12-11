@@ -202,13 +202,15 @@ test.describe('landscape fits the pitch to the screen width', () => {
     expect(r.viewW).toBeCloseTo(960, 0); // the whole width of the pitch, edge to edge
     expect(r.viewX).toBeCloseTo(0, 0);
     expect(r.matches).toBe(true); // taps land where Phaser draws
-    // The wheel only moves it up and down: the width is already fully in view.
+    // Sideways the wheel can only look past the touchline at the ground's
+    // surroundings (VIEW_MARGIN), never further.
     const x0 = r.scrollX;
     const box = await page.locator('#game-container canvas').boundingBox();
     await page.mouse.move(box.x + 500, box.y + 300);
     await page.mouse.wheel(300, 0);
     await page.waitForTimeout(200);
-    expect(await page.evaluate(() => window.__scene.cameras.main.scrollX)).toBeCloseTo(x0, 3);
+    const x1 = await page.evaluate(() => window.__scene.cameras.main.scrollX);
+    expect(Math.abs(x1 - x0)).toBeLessThanOrEqual(80 + 0.5);
     const y0 = r.scrollY;
     await page.mouse.wheel(0, 200);
     await page.waitForFunction((y) => window.__scene.cameras.main.scrollY > y, y0, { timeout: 3000 });

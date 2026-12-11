@@ -4,6 +4,183 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Wider, shallower goals
+- The goal mouth is 190 px wide (`GOAL_HALF_WIDTH` 70 → 95) and the net
+  reaches 55 px back (`GOAL_DEPTH` 90 → 55). The goal sensors, the shooting
+  area, the aim limits and the keeper's post-to-post cover all follow the
+  width; the drawn goal area widens with it.
+- **The keeper is tuned to the wider goal:** their reach (full within
+  `KEEPER_REACH_FULL`, gone at `KEEPER_REACH_MAX`) scales with the goal's
+  width, so a far-corner shot from the edge of the box is still about 75%
+  in reach, as before; dead centre is 100%.
+- Tests: `shooting.spec.js` (the clamped aim) and `fields.spec.js` (the net's
+  back bar) updated.
+
+## Saved squads are paged
+- The profile lists saved squads five at a time (`PROFILE_PAGE_SIZE`), with
+  ◂ n/N ▸ underneath. Saving a squad shows the page it lands on.
+- Tests: `profile-and-names.spec.js`.
+
+## Fix: a technique press no longer opens the team panel
+- Picking a technique could end the duel on the spot: the drawer went, Team
+  came back under the finger, and the release landed on it as a click. Team
+  is now blocked (greyed) for 2 seconds after a duel's drawer goes
+  (`TEAM_BLOCK_MS`).
+- Tests: `hud-layout.spec.js`.
+
+## Opaque duel cards
+- The VS screen's cards are fully opaque again (the rest of the HUD stays
+  see-through).
+
+## Drag the duel drawer to fold it
+- **Dragging the drawer's top edge** (the handle and the title, the top
+  44 px) down by 30 px or more folds it, as ▾ does; dragging the folded bar
+  up opens it again (`_setDuelFolded`). Drags pick nothing and line up no
+  pass.
+- Tests: `hud-layout.spec.js` (drag down folds, drag up opens).
+
+## A folded duel drawer gives back the pad and Team; the drawer's PT is coloured
+- **Folding the drawer (▾)** brings the camera pad and Team back at once,
+  lifted just above the folded title bar, to scroll and draw. Unfolded,
+  they step aside again.
+- **The PT in the drawer** is green, orange or red by what's left, like the
+  corner chip.
+- Tests: `hud-layout.spec.js` (folding: both come back, nothing overlaps,
+  the PT colour).
+
+## Both shooters' cards for a chained shot; small page buttons
+- **A chained shot shows two cards** in the VS screen (against a block or
+  the keeper): whoever struck it and whoever chained it, each with their own
+  move (`shotSeq.players`). The result banner still names both moves.
+- **The ◂ ▸ page buttons under the choice grids are small** (20 px tall);
+  they used to pick up the technique boxes' size.
+- Tests: `duel-help.spec.js` (the two shot cards), `shooting.spec.js` (one
+  card per shooter) and `hud-layout.spec.js` (page button size).
+
+## A duel drawer; PT and stamina in a small top-left chip
+- **PT and stamina** are a small chip in the top-left corner: two lines,
+  numbers only (no bars), still green/orange/red by what's left. On a screen
+  too narrow for it beside the scoreboard it drops under it; the online room
+  tag sits under the chip.
+- **The technique picker is a drawer** that slides up from the bottom edge,
+  full width, with a grab handle and a gold edge.
+  - Inside: the player choosing, with their picture, name and PT; the
+    matchup and element wheel; a slim timer; the 2x2 grid.
+  - **One player at a time:** your own move first; in a 2 vs 1 the drawer
+    then turns to your helper (their picture, "X helps you — pick their
+    move"); then "Move picked — waiting for your rival…".
+  - ▾ folds it down to its title to see the pitch.
+  - While it's up, the camera pad and Team step aside.
+  - On short wide screens the player goes left and the choices right.
+- Tests: `duel-help.spec.js` (the sequential picks) and `hud-layout.spec.js`
+  (no overlaps at either step). `kits.spec.js` now checks the colour of the
+  numbers.
+
+## A 2x2 choice grid; no HUD overlaps; every duelist's card in the VS screen
+- **Duel choices are a 2x2 grid of equal boxes** (`CHOICES_PER_PAGE`): the
+  normal action first, then the techniques. More than four go on pages
+  (◂ 1/2 ▸). The helper's row in a 2 vs 1 works the same way.
+- **Nothing in the in-match HUD overlaps** (`_layoutHud`, about 7 times a
+  second).
+  - The result and "waiting" banners sit under the scoreboard, and the
+    corner badges stop short of it (with an ellipsis).
+  - The duel panel and the set-piece hint sit above whatever is at the
+    bottom in their way: the PT/stamina panel, the camera pad, Team.
+  - A duel panel too tall for the room goes to columns (wide screens), then
+    drops the element wheel; failing that, the banners give way while you
+    choose.
+- **The VS screen shows everyone in the duel:** each side's duelist and, in
+  a 2 vs 1, their helper below, each card with the move they played. The
+  cards are a little narrower so all four fit on a phone.
+- Tests: `hud-layout.spec.js` (new: no overlaps at four screen sizes, in
+  open play and in a 2 vs 2 duel; the grid and its pages) and
+  `duel-help.spec.js` (all four VS cards on screen).
+
+## A uniform surround; a compact duel panel
+- **Drawn pitches:** the run-off behind each goal is one flat colour with the
+  same speckle as the surround past it. Its stripes used to show as bands
+  above and below the field.
+- **The duel panel is compact:**
+  - small buttons in rows, two or three across, with the PT cost inline;
+  - a smaller title, matchup line and element wheel (44 px), and a thinner
+    timer;
+  - the helper's row in the same style.
+  It covers about half as much of the pitch.
+
+## 2 vs 1 duels; a saved or blocked shot stuns the shooter
+- **Helpers in dribble/tackle duels** (`_duelHelper`, `_helperMove`).
+  - When a duel starts, each side's nearest teammate within 65 px
+    (`DUEL_HELP_RADIUS`, practically on top of it) of the two players joins
+    it: 1 vs 1, 2 vs 1 or 2 vs 2. Keepers and stunned players never join.
+  - **You pick your helper's move too:** a second row in the duel panel
+    with their name, PT, a normal action and their techniques. The duel
+    waits for both your picks (or the clock); one not picked is a normal
+    action. The AI picks its helper's by its level. The power, with the same
+    element edge, is added to their side's.
+  - The duel panel says who helps whom ("X helps you · Y helps them — 2 vs
+    2"). The VS cards show each side's move plus the helper's.
+  - The losing side's helper is stunned along with the duelist. Helper ids
+    travel in the state, so the guest sees them too.
+- **A failed shot stuns the shooter:** a save stuns whoever struck it (the
+  kicker and, for a chained shot, the chainer); a clean block stuns the
+  shooter.
+- Tests: `duel-help.spec.js` (new).
+
+## Every in-match overlay is see-through
+- All the HUD over the pitch is now see-through, not just the scoreboard
+  and the PT/stamina panel:
+  - the duel panel (title, player and element wheel), the result banner,
+    the "waiting for your rival" banner, the set-piece hint, the camera
+    stick and the duel's VS cards get a glass background (`--hud-glass`);
+  - the VS backdrop is lighter.
+  The in-match team panel (formation and changes) stays fully opaque.
+- In-match buttons (Team, duel choices, ▾, camera pad) sit at 80% and come
+  up to full on touch or hover.
+
+## Half the sideways view margin
+- The camera looks only 80 px past each touchline (`VIEW_MARGIN_X`), half
+  as far as before, which leaves more room for play. Behind the goals it
+  still looks 160 px past the run-off.
+- Tests: `runs-and-view.spec.js`, the landscape camera test.
+
+## No mouths; a see-through HUD
+- **The footballers have no mouth** in any view (the mouth pixels are skin
+  now).
+- **The in-match HUD is see-through:** the scoreboard, the PT/stamina panel
+  and the top badges (`--hud-glass`, about 60% opaque), so the pitch shows
+  underneath.
+
+## The ball carrier carries it on; rotation fix; buzzcut in kit previews
+- **With the ball and no line drawn**, an outfield player of yours carries it
+  on up their channel by themselves, to `RUN_ON_STOP` short of the byline,
+  instead of standing on their formation spot. Keepers don't.
+- **Phone rotation:** turning portrait → landscape → portrait left the view
+  at the previous orientation's size (cut off). Phaser measured the
+  container before the page had laid out the new orientation; `main.js`
+  now has it measure again shortly after each resize or orientation change.
+- **Kit previews wear a buzzcut** (`TEX.plHairBuzz`), so nothing hides the
+  kit. Matches keep the three haircuts.
+- Tests: `runs-and-view.spec.js` (the carrier, a rotation round trip, the
+  buzzcut).
+
+## Runs stop ahead of the ball; see the ground around the pitch
+- **The automatic run after a drawn line stops 260 px ahead of the ball**
+  (`RUN_ON_MAX_AHEAD`, in `_runOnWaypoint`). It used to carry players on
+  into the box on their own. It still stops at the byline as before.
+- **Look past the pitch** (`VIEW_MARGIN`, 160 world px on every side).
+  - The camera can scroll past the touchlines and the run-off to show a bit
+    of each ground: the stands, the road, the trees.
+  - The pitch and where the ball can go are the same size as before.
+  - The stadiums are rendered again with that surround (`public/fields/`,
+    640×1090, same crop centre and scale).
+  - The drawn pitches get a speckled surround in their apron colour.
+- **Drawing during a shot** already worked. A test now covers it (a run drawn
+  while the strike is being decided). Lines are only cleared by the
+  kick-off after a goal.
+- Tests: `runs-and-view.spec.js` (new). `fields.spec.js` and the landscape
+  camera test are updated for the surround. The duel-panel test clicks
+  mid-pitch (a click near the top could land on the HUD).
+
 ## Closer-set eyes; duel buttons never pass; fold the duel panel
 - **Front view:** the eyes are two pixels apart instead of four (they read
   as too far apart).

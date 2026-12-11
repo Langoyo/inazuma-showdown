@@ -40,16 +40,16 @@ test.describe('shooting: tap, then pick the spot and the shot', () => {
       put(shooter, 480, 500);
       s._toWorld = (x, y) => ({ x, y });
       s.currentPossession = s.role; s.possRole = s.role; s.activeIdA = shooter.id; s.confrontation = null;
-      s._pointerDown({ x: 580, y: 20 }); // in the goal area but wide of the post: clamped in
+      s._pointerDown({ x: 600, y: 20 }); // in the goal area but wide of the post (575): clamped in
       const requested = s.pendingShoot;
       s._startConfront('shot', 'A', 'B', s.time.now, { target: requested });
       return { requested, type: s.confrontation.type, solo: s.confrontation.solo, target: s.shotSeq.target, line: s.confrontation.shotLine.to };
     });
-    expect(r.requested).toEqual({ x: 542, y: 0 });
+    expect(r.requested).toEqual({ x: 567, y: 0 });
     expect(r.type).toBe('strike');
     expect(r.solo).toBe(true);
-    expect(r.target).toEqual({ x: 542, y: 0 });
-    expect(r.line).toEqual({ x: 542, y: 0 });
+    expect(r.target).toEqual({ x: 567, y: 0 });
+    expect(r.line).toEqual({ x: 567, y: 0 });
   });
 
   test('during the strike, goal taps move the aim, and the shot is built from wherever it ends up', async ({ page }) => {
@@ -131,7 +131,7 @@ test.describe('keeper position and reach', () => {
       const at = (x, y) => s._formPos('B', 0, { x, y });
       return { right: at(900, 500), left: at(60, 500), mid: at(480, 500), angled: at(640, 600), byline: at(940, 40) };
     });
-    // B defends the goal on y=0, centred on x=480, posts at ±70.
+    // B defends the goal on y=0, centred on x=480, posts at ±95.
     expect(r.mid.x).toBe(480);
     // A wide ball pulls the keeper well across (the old slide stopped at ±42).
     expect(r.right.x).toBeGreaterThan(480 + 42); expect(r.right.x).toBeLessThanOrEqual(480 + 62);
@@ -229,7 +229,7 @@ test.describe('chain shots', () => {
       const third = { type: s.confrontation.type, locked: s.confrontation.attackerLocked, kicker: s.shotSeq.kickerId === mate.id, power: s.shotSeq.power };
       s.confrontation.defenderChoice = 'normal';
       s._prepareConfrontReveal(now);
-      return { first, second, third, expectStrike, expectChain, move: s.confrontation.reveal.a.move };
+      return { first, second, third, expectStrike, expectChain, move: s.confrontation.reveal.a.move, move2: s.confrontation.reveal.a2?.move, outcome: s.confrontation.pending.aTN };
     });
     expect(r.first).toEqual({ type: 'strike', solo: true, who: true });
     expect(r.second.type).toBe('chain');
@@ -239,7 +239,11 @@ test.describe('chain shots', () => {
     expect(r.third.locked).toBe(true);
     expect(r.third.kicker).toBe(true);
     expect(r.third.power).toBeCloseTo(r.expectStrike + r.expectChain, 6);
-    expect(r.move).toBe('Strike Tech + Chain Tech');
+    // One VS card each: the striker's move and the chainer's; the banner
+    // names both.
+    expect(r.move).toBe('Strike Tech');
+    expect(r.move2).toBe('Chain Tech');
+    expect(r.outcome).toBe('Strike Tech + Chain Tech');
   });
 
   test('"Let it run" adds nothing, a teammate without the PT is skipped, and only one teammate chains', async ({ page }) => {

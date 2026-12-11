@@ -24,17 +24,25 @@ const FIELD_LOGICAL_W   = 960;   // world size (px)
 const FIELD_LOGICAL_H   = 1520;
 const VIEWPORT_W        = 480;   // canvas size — what the player actually sees
 const VIEWPORT_H        = 760;
-const GOAL_HALF_WIDTH   = 70;
+const GOAL_HALF_WIDTH   = 95;   // a wide mouth (190 px), shallow net (GOAL_DEPTH)
 const GOAL_CLICK_MARGIN = 80;
 // Room behind each goal line. The pitch itself still ends at the line, but the
 // camera may scroll past it, so the goal can sit in the middle of the screen
 // instead of jammed under the scoreboard or the PT bar. GOAL_DEPTH is how far
 // the goal box reaches back — a box is a far easier tap target than a line.
 const GOAL_RUNOFF       = 170;
+// How far past the touchlines and the run-off the camera may look: enough to
+// see a bit of each ground's surroundings (a stand, the road, the trees).
+// The pitch itself, and where the ball can go, stay the same size.
+const VIEW_MARGIN       = 160;
+// Sideways the camera looks only half as far past the touchlines: more
+// than that costs room the play needs. (The images still hold the full
+// margin; the camera just stops sooner.)
+const VIEW_MARGIN_X     = VIEW_MARGIN/2;
 const PICK_PAGE_SIZE    = 30;  // players per Browse Players page
 const PICK_LIST_MIN_H   = 150; // px: the card list's least height on a wide screen
 const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
-const GOAL_DEPTH        = 90;
+const GOAL_DEPTH        = 55;
 // How long the full-time screen stays up before it drops back to the menu.
 // Where full time leaves a note for the page it reloads into (see _returnToMenu).
 // The last rival name typed in the multiplayer panel, so a reload (every
@@ -82,8 +90,11 @@ const SHOT_CONE_HALF      = 16;   // how wide the drawn cone is at the goal (vis
 // The keeper's save power scales with how close they are to the shot's line:
 // full within KEEPER_REACH_FULL, fading to nothing at KEEPER_REACH_MAX. A
 // keeper behind the kicker (dribbled past) can't get there at all.
-const KEEPER_REACH_FULL   = 20;
-const KEEPER_REACH_MAX    = 150;
+// Scaled with the goal's width (tuned at 70 px half-width): a wider goal
+// gets a keeper who covers as much of it.
+const KEEPER_REACH_SCALE  = GOAL_HALF_WIDTH/70;
+const KEEPER_REACH_FULL   = Math.round(20*KEEPER_REACH_SCALE);
+const KEEPER_REACH_MAX    = Math.round(150*KEEPER_REACH_SCALE);
 // Keepers stand on the line from the middle of their goal to the ball —
 // between the two — this far out: a step off the line with the ball close,
 // further to narrow the angle when it's far. Sideways they cover the whole
@@ -119,6 +130,17 @@ const KNOCKBACK_SPEED   = 1.8;   // was 4 — nearly as fast as a pass, which co
                                   // ball if it clipped the ball on the way (see _moveTeam's
                                   // stun handling, which also keeps the ball from hitting them)
 const STUN_MS           = 2500;  // how long the loser is frozen after a duel
+// A teammate this close to a dribble/tackle (practically on top of it — the
+// duel itself starts at DUEL_HITBOX_RADIUS) joins it: 2 vs 1 (or 2 vs 2),
+// their move's power added to their side's. Each side picks its helper's
+// move too (the AI by its level); one not picked in time is a normal action.
+const DUEL_HELP_RADIUS  = 65;
+const CHOICES_PER_PAGE  = 4;
+const PROFILE_PAGE_SIZE = 5;   // saved squads per page in the profile
+const TEAM_BLOCK_MS     = 2000; // Team can't be pressed for this long after a duel's drawer goes
+const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
+const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
+const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
 // player, not the burn rate. Tuned against the roster's average FP (~150)
@@ -168,7 +190,7 @@ const INPUT_HEARTBEAT_MS= 250;
 // plus a keyframe this often (see _hostUpdate's send).
 const STATE_KEYFRAME_MS = 2000;
 // One-shot input fields: a tap, delivered to the host exactly once.
-const ONE_SHOT_INPUTS   = ['shootRequest','shotAim','passTarget','confrontationChoice','subRequest','repositionRequest','formationChange','teamPanelRequest'];
+const ONE_SHOT_INPUTS   = ['shootRequest','shotAim','passTarget','confrontationChoice','helperChoice','subRequest','repositionRequest','formationChange','teamPanelRequest'];
 // Guest-side prediction of its own drawn runs (see _clientUpdate).
 const PREDICT_BLEND     = 0.15; // pull toward the host's position each frame
 const PREDICT_SNAP_DIST = 60;   // further off than this, pull harder:
@@ -431,6 +453,7 @@ const WANDER_PERIOD_Y  = 4300;  // ms
 // making ground toward the rival goal instead of turning back to formation.
 const RUN_ON_STEP = 170;   // how far ahead the next carry-on waypoint sits
 const RUN_ON_STOP = 150;   // stop running on once this close to the byline
+const RUN_ON_MAX_AHEAD = 260; // …or once this far ahead of the ball (it used to carry them into the box)
 
 // Duels trigger on proximity, not physical contact — see collision
 // categories below — with a slightly generous radius (bigger than the old
@@ -596,7 +619,7 @@ export default class GameScene extends Phaser.Scene {
     this.possRing=this.add.image(0,0,TEX.arrow).setScale(ART_SCALE).setTint(0xffd23f).setVisible(false).setDepth(7);
 
     // Camera setup: camera scrolls over the logical world
-    this.cameras.main.setBounds(0,this.WORLD_Y_MIN,this.FIELD_W,this.WORLD_Y_MAX-this.WORLD_Y_MIN);
+    this.cameras.main.setBounds(-VIEW_MARGIN_X,this.WORLD_Y_MIN-VIEW_MARGIN,this.FIELD_W+2*VIEW_MARGIN_X,this.WORLD_Y_MAX-this.WORLD_Y_MIN+2*VIEW_MARGIN);
     this.cameras.main.setSize(this.VP_W,this.VP_H);
     this.cameras.main.setZoom(this._fitZoom());
     this.cameras.main.scrollX=this.FIELD_W/2-this.VP_W/2;
@@ -686,25 +709,61 @@ export default class GameScene extends Phaser.Scene {
     // The mouse wheel pans the pitch too, like the scroll keys (see _wheelScroll).
     this.input.on('wheel',(p,_over,dx,dy)=>this._wheelScroll(p,dx,dy));
 
-    document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';});
+    document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';this._mainPick={key:this._confKey(this.confrontation),choice:'normal'};});
     document.getElementById('conf-collapse').addEventListener('pointerdown',(e)=>{
       e.stopPropagation();
-      const panel=document.getElementById('confrontation-ui'), folded=panel.classList.toggle('collapsed');
-      e.currentTarget.textContent=folded?'▴':'▾';
-      e.currentTarget.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
+      this._setDuelFolded(!document.getElementById('confrontation-ui').classList.contains('collapsed'));
     });
+    // Drag the drawer's top edge (the handle and title) down to fold it, up
+    // to open it again.
+    {
+      const panel=document.getElementById('confrontation-ui'); let drag=null;
+      panel.addEventListener('pointerdown',(e)=>{
+        if(e.target.closest('button')) return;
+        const r=panel.getBoundingClientRect();
+        if(e.clientY-r.top>DRAWER_GRAB_PX) return; // only its top edge
+        drag={y:e.clientY,id:e.pointerId}; try{ panel.setPointerCapture(e.pointerId); }catch{}
+        e.stopPropagation();
+      });
+      panel.addEventListener('pointermove',(e)=>{
+        if(!drag||e.pointerId!==drag.id) return;
+        const dy=e.clientY-drag.y, folded=panel.classList.contains('collapsed');
+        if(!folded&&dy>DRAWER_SWIPE_PX){ this._setDuelFolded(true); drag=null; }
+        else if(folded&&dy<-DRAWER_SWIPE_PX){ this._setDuelFolded(false); drag=null; }
+      });
+      const end=()=>{ drag=null; };
+      panel.addEventListener('pointerup',end); panel.addEventListener('pointercancel',end);
+    }
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
     // their shared container instead of a single fixed button.
+    document.getElementById('conf-pager').addEventListener('pointerdown',(e)=>{
+      const pg=e.target.closest('[data-page]'); if(!pg) return;
+      e.stopPropagation(); if(!pg.disabled) this._techPage=(this._techPage||0)+parseInt(pg.dataset.page,10);
+    });
     document.getElementById('conf-tech-list').addEventListener('pointerdown',(e)=>{
       const btn=e.target.closest('.conf-btn'); if(!btn||btn.disabled) return;
       e.stopPropagation();
       this.pendingChoice={tech:parseInt(btn.dataset.idx,10)};
+      this._mainPick={key:this._confKey(this.confrontation),choice:this.pendingChoice};
+    });
+    // The helper's move (2 vs 1): its own row of buttons (see _updateConfrontUI).
+    document.getElementById('conf-help-row').addEventListener('pointerdown',(e)=>{
+      const pg=e.target.closest('[data-hpage]');
+      if(pg){ e.stopPropagation(); if(!pg.disabled) this._helpPage=(this._helpPage||0)+parseInt(pg.dataset.hpage,10); return; }
+      const btn=e.target.closest('[data-hidx]'); if(!btn||btn.disabled) return;
+      e.stopPropagation();
+      const v=btn.dataset.hidx, choice=v==='normal'?'normal':{tech:parseInt(v,10)};
+      this.pendingHelperChoice=choice;
+      this._helperPick={key:this._confKey(this.confrontation),choice};
     });
     document.getElementById('fulltime-menu-btn').addEventListener('click',()=>this._returnToMenu());
     document.getElementById('fulltime-rematch-btn').addEventListener('click',()=>this._rematch());
     document.getElementById('fulltime-continue-btn').addEventListener('click',()=>this._returnToMenu({kind:this._continueKind||'tournament'}));
-    document.getElementById('sub-button').addEventListener('click',()=>this._openSubPanel());
+    // Team is blocked for a moment after a duel's drawer goes (see
+    // TEAM_BLOCK_MS): picking a technique can end the duel on the spot, Team
+    // comes back under the finger, and the release used to open it.
+    document.getElementById('sub-button').addEventListener('click',()=>{ if(!this._teamBlocked()) this._openSubPanel(); });
     document.getElementById('sub-cancel-btn').addEventListener('click',()=>this._closeSubPanel());
     document.querySelectorAll('#sub-panel-side-tabs .sub-panel-side-tab').forEach(btn=>btn.addEventListener('click',()=>this._setSubPanelSide(btn.dataset.side)));
 
@@ -1033,9 +1092,9 @@ export default class GameScene extends Phaser.Scene {
     // Every texture the match draws with is painted here, once: the pitch
     // (stripes, markings, goal nets, the darker run-off behind each goal),
     // the footballers, the ball and the markers — see gfx/pixelArt.js.
-    ensurePixelTextures(this,{fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH});
-    this._pitchLayout={fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH};
-    this.pitchImage=this.add.image(0,this.WORLD_Y_MIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
+    this._pitchLayout={fieldW:w,fieldH:h,runoff:GOAL_RUNOFF,goalHalfWidth:GOAL_HALF_WIDTH,goalDepth:GOAL_DEPTH,paW,paH,margin:VIEW_MARGIN};
+    ensurePixelTextures(this,this._pitchLayout);
+    this.pitchImage=this.add.image(-VIEW_MARGIN,this.WORLD_Y_MIN-VIEW_MARGIN,TEX.pitch).setOrigin(0,0).setScale(ART_SCALE).setDepth(-1);
     this.fieldId=DEFAULT_FIELD;
   }
   /** Puts the match on field `id` (see data/fields.js): a drawn theme at
@@ -1201,10 +1260,11 @@ export default class GameScene extends Phaser.Scene {
    *  clamp, which at zoom 1 reduces to [0, FIELD_W-VP_W] x [Y_MIN, Y_MAX-VP_H]. */
   _scrollLimits(){
     const z=this.cameras.main.zoom||1, dw=this.VP_W/z, dh=this.VP_H/z;
-    const minX=(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN+(dh-this.VP_H)/2;
+    // VIEW_MARGIN of the ground's surroundings on every side.
+    const M=VIEW_MARGIN, MX=VIEW_MARGIN_X, minX=-MX+(dw-this.VP_W)/2, minY=this.WORLD_Y_MIN-M+(dh-this.VP_H)/2;
     return {
-      minX, maxX:Math.max(minX,minX+this.FIELD_W-dw),
-      minY, maxY:Math.max(minY,minY+(this.WORLD_Y_MAX-this.WORLD_Y_MIN)-dh)
+      minX, maxX:Math.max(minX,minX+this.FIELD_W+2*MX-dw),
+      minY, maxY:Math.max(minY,minY+(this.WORLD_Y_MAX-this.WORLD_Y_MIN)+2*M-dh)
     };
   }
 
@@ -1360,7 +1420,7 @@ export default class GameScene extends Phaser.Scene {
     [[field,false,1],[gk,true,14]].forEach(([k,keeper,x])=>{
       layer(keeper?TEX.plKeeper:TEX.plBase,null,x);
       layer(TEX.plShorts,k.shorts,x); layer(TEX.plSocks,k.socks,x); layer(TEX.plShirt,k.shirt,x); layer(TEX.plSleeves,k.sleeves,x);
-      layer(TEX.plHair,DEFAULT_HAIR,x);
+      layer(TEX.plHairBuzz,DEFAULT_HAIR,x); // a buzzcut: nothing in the way of the kit
     });
   }
   /** The picked kit color of whichever side the editor is showing (null = automatic). */
@@ -1818,7 +1878,10 @@ export default class GameScene extends Phaser.Scene {
       b.type='button'; b.className=`nes-btn ${cls}`.trim(); b.textContent=label; b.title=title;
       b.addEventListener('click',onClick); return b;
     };
-    squads.forEach(s=>{
+    // A page of PROFILE_PAGE_SIZE at a time, ◂ n/N ▸ underneath.
+    const pages=Math.max(1,Math.ceil(squads.length/PROFILE_PAGE_SIZE));
+    this._profilePage=Phaser.Math.Clamp(this._profilePage||0,0,pages-1);
+    squads.slice(this._profilePage*PROFILE_PAGE_SIZE,(this._profilePage+1)*PROFILE_PAGE_SIZE).forEach(s=>{
       const row=document.createElement('div');
       row.className='profile-squad'; row.dataset.squadId=s.id;
       const name=document.createElement('input');
@@ -1837,6 +1900,14 @@ export default class GameScene extends Phaser.Scene {
       );
       list.appendChild(row);
     });
+    if(pages>1){
+      const pager=document.createElement('div'); pager.className='profile-pager';
+      const go=d=>()=>{ this._profilePage+=d; this._renderProfile(); };
+      const prev=btn('◂',tr('Previous page'),'is-compact',go(-1)), next=btn('▸',tr('Next page'),'is-compact',go(1));
+      prev.disabled=this._profilePage<=0; next.disabled=this._profilePage>=pages-1;
+      const info=document.createElement('span'); info.textContent=`${this._profilePage+1}/${pages}`;
+      pager.append(prev,info,next); list.appendChild(pager);
+    }
   }
   _profileSnapshot(name){
     return {
@@ -1856,6 +1927,9 @@ export default class GameScene extends Phaser.Scene {
     if(existing) Object.assign(existing,snap);
     else profile.squads.push({...snap,id:`sq-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`});
     if(!this._writeProfile(this._cleanProfile(profile))) return;
+    // Show the page the saved squad is on.
+    const at=this._readProfile().squads.findIndex(s=>s.name.toLowerCase()===name.toLowerCase());
+    if(at>=0) this._profilePage=Math.floor(at/PROFILE_PAGE_SIZE);
     this._renderProfile();
     this._profileStatus(tr(existing?'Updated "{name}"':'Saved "{name}"',{name}));
   }
@@ -4120,8 +4194,19 @@ export default class GameScene extends Phaser.Scene {
 
   _computeTargets(){
     const myTeam=this.role==='A'?this.teamA:this.teamB; const targets=[];
+    const activeId=this.role==='A'?this.activeIdA:this.activeIdB;
     for(const e of myTeam){
-      const path=this.myPaths.get(e.id); if(!path||!path.length) continue;
+      const path=this.myPaths.get(e.id);
+      if(!path||!path.length){
+        // With the ball and no line drawn for them, an outfield player
+        // carries it on up their channel by themselves (to RUN_ON_STOP short
+        // of the byline) rather than standing on their formation spot.
+        if(e.id===activeId&&e.slot!==0&&this._iHavePossession()){
+          const pos=e.body?e.body.position:e.gfx, w=this._runOnWaypoint(pos);
+          if(w) targets.push({id:e.id,...w,sprint:false});
+        }
+        continue;
+      }
       const pos=e.body?e.body.position:e.gfx;
       while(path.length&&Phaser.Math.Distance.Between(pos.x,pos.y,path[0].x,path[0].y)<WAYPOINT_RADIUS) path.shift();
       // Following a drawn line is a deliberate run — sprint for it.
@@ -4157,6 +4242,10 @@ export default class GameScene extends Phaser.Scene {
     const attackDir=this.role==='A'?-1:1;
     const goalY=this.role==='A'?0:this.FIELD_H;
     if(Math.abs(pos.y-goalY)<RUN_ON_STOP+WAYPOINT_RADIUS) return null;
+    // Far enough ahead of the ball: hold there instead of running on into
+    // the box on their own. The guest goes by the ball it draws.
+    const ball=(this._online()&&this.role==='B'&&this._clientBall)?this._clientBall:this.ball?.position;
+    if(ball&&(ball.y-pos.y)*(-attackDir)>RUN_ON_MAX_AHEAD) return null;
     return {x:pos.x,y:Phaser.Math.Clamp(pos.y+attackDir*RUN_ON_STEP,RUN_ON_STOP,this.FIELD_H-RUN_ON_STOP)};
   }
 
@@ -4636,6 +4725,33 @@ export default class GameScene extends Phaser.Scene {
     const aId=aRole==='A'?this.activeIdA:this.activeIdB;
     const dId=dRole==='A'?this.activeIdA:this.activeIdB;
     this.confrontation={type,attackerRole:aRole,defenderRole:dRole,attackerId:aId,defenderId:dId,deadline:now+CONFRONT_MS,attackerChoice:null,defenderChoice:null};
+    if(type==='duel'){
+      const eA=this._entryById(aRole,aId), eD=this._entryById(dRole,dId);
+      const at=eA?.body&&eD?.body?{x:(eA.body.position.x+eD.body.position.x)/2,y:(eA.body.position.y+eD.body.position.y)/2}:null;
+      if(at){
+        this.confrontation.attackerHelperId=this._duelHelper(aRole,aId,at,now);
+        this.confrontation.defenderHelperId=this._duelHelper(dRole,dId,at,now);
+      }
+    }
+  }
+  /** The teammate of `role` (not `exceptId`, not the keeper, on their feet)
+   *  nearest `at` within DUEL_HELP_RADIUS, who joins the duel; or null. */
+  _duelHelper(role,exceptId,at,now){
+    const team=role==='A'?this.teamA:this.teamB; let best=null,bd=DUEL_HELP_RADIUS;
+    for(const e of team){
+      if(e.id===exceptId||e.slot===0||!e.body||this._isOut(role,e.id)||this._isStunned(e.id,now)) continue;
+      const d=Phaser.Math.Distance.Between(e.body.position.x,e.body.position.y,at.x,at.y);
+      if(d<bd){ bd=d; best=e; }
+    }
+    return best?best.id:null;
+  }
+  /** A duel helper's contribution: the move picked for them (a technique
+   *  of `cat`, paid now, or a normal action). */
+  _helperMove(role,id,cat,choice){
+    const st=this._statsFor(role,id); if(!st) return null;
+    const tech=this._tryTech(st,cat,choice);
+    const power=(tech?tech.power:NORMAL_ACTION_POWER)*Math.pow(st[STAT_FIELD_FOR_TECH[cat]],STAT_POWER_EXPONENT)*this._aiStatMul(role);
+    return {id,name:st.name,move:tech?tech.name:null,element:this._moveElement(st,tech),power};
   }
 
   _posOf(e){ return e.body?e.body.position:e.gfx; }
@@ -4764,6 +4880,8 @@ export default class GameScene extends Phaser.Scene {
       seq.power=this._kickPower(c.attackerRole,c.attackerId,tech);
       seq.names.push(tech?tech.name:'Normal');
       seq.el=this._moveElement(st,tech);
+      // Who put their foot through it, for the VS cards (a chain adds one).
+      seq.players=[{id:c.attackerId,name,move:tech?tech.name:'Normal',element:this._moveElement(st,tech)}];
       // The keeper still has to pick blind, so the technique isn't named
       // (or flashed) until the VS card.
       title=['{name} shoots!',{name}]; fxTech=null;
@@ -4772,6 +4890,7 @@ export default class GameScene extends Phaser.Scene {
       seq.power+=this._kickPower(c.attackerRole,c.attackerId,tech);
       seq.names.push(tech.name);
       seq.el=this._moveElement(st,tech); // the shot takes its latest technique's element
+      (seq.players||(seq.players=[])).push({id:c.attackerId,name,move:tech.name,element:this._moveElement(st,tech)});
       seq.kickerId=c.attackerId;
       if(e){ const p=this._posOf(e); seq.from={x:p.x,y:p.y}; }
       title=['{name} chains it with {tech}!',{name,tech:tech.name}];
@@ -4935,8 +5054,14 @@ export default class GameScene extends Phaser.Scene {
       *this._aiStatMul(c.defenderRole)*(c.type==='shot'?(c.keeperReach??1):1);
     // Blocking a shot takes a real supertechnique — a normal challenge can't
     // stop it, only soften what happens after (see BLOCK_PASS_PENALTY).
-    const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aP/(aP+dP);
-    const aTN=seq?this._shotMoveName():(aTech?aTech.name:'Normal'), dTN=dTech?dTech.name:'Normal';
+    // 2 vs 1: a helper's power goes on top of their side's (see _duelHelper).
+    const aHelp=c.type==='duel'&&c.attackerHelperId?this._helperMove(c.attackerRole,c.attackerHelperId,atk,c.attackerHelperChoice):null;
+    const dHelp=c.type==='duel'&&c.defenderHelperId?this._helperMove(c.defenderRole,c.defenderHelperId,def,c.defenderHelperChoice):null;
+    const aSum=aP+(aHelp?aHelp.power*(elEdge>0?ELEMENT_EDGE:1):0), dSum=dP+(dHelp?dHelp.power*(elEdge<0?ELEMENT_EDGE:1):0);
+    const aWins=(c.type==='block'&&!dTech)?true:Math.random()<aSum/(aSum+dSum);
+    const withHelp=(name,h)=>h?`${name} + ${h.move||'Normal'} (${h.name})`:name;
+    const aOwnTN=seq?this._shotMoveName():(aTech?aTech.name:'Normal'), dOwnTN=dTech?dTech.name:'Normal';
+    const aTN=withHelp(aOwnTN,aHelp), dTN=withHelp(dOwnTN,dHelp);
     // Visual flourish data for whoever actually used a supertechnique —
     // rendered identically on host and client from the synced result.
     const eAtk=this._entryById(c.attackerRole,c.attackerId), eDef=this._entryById(c.defenderRole,c.defenderId);
@@ -4949,13 +5074,19 @@ export default class GameScene extends Phaser.Scene {
       d: dTech&&eDef ? {x:eDef.body.position.x,y:eDef.body.position.y,color:c.defenderRole==='A'?this.teamColorA:this.teamColorB,name:dTN,el:dEl,power:dTech.power} : null
     };
     c.pending={aWins,aTN,dTN,fx,aName:as.name,dName:ds.name};
+    // A chained shot: the first card is whoever struck it, with their own move.
+    const firstKick=seq?.players?.length>1?seq.players[0]:null;
     c.reveal={
       until:now+DUEL_REVEAL_MS, litAt:now+DUEL_REVEAL_LIT_MS, type:c.type,
       // ids ride along so _renderDuelReveal can show each side's portrait —
       // this object goes over the wire as-is (see sendState), so a real
       // opponent sees the same card either way.
-      a:{id:c.attackerId,name:as.name,move:aTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
-      d:{id:c.defenderId,name:ds.name,move:dTN,winner:!aWins,element:dEl,edge:elEdge<0,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)}
+      a:{id:firstKick?firstKick.id:c.attackerId,name:firstKick?firstKick.name:as.name,move:firstKick?firstKick.move:aOwnTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
+      d:{id:c.defenderId,name:ds.name,move:dOwnTN,winner:!aWins,element:dEl,edge:elEdge<0,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)},
+      // 2 vs 1: the helpers' own cards, each with the move they played.
+      a2:(seq?.players?.length>1)?{id:seq.players[1].id,name:seq.players[1].name,move:seq.players[1].move,winner:aWins,element:seq.players[1].element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}
+        :aHelp?{id:aHelp.id,name:aHelp.name,move:aHelp.move||'Normal',winner:aWins,element:aHelp.element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}:null,
+      d2:dHelp?{id:dHelp.id,name:dHelp.name,move:dHelp.move||'Normal',winner:!aWins,element:dHelp.element,edge:false,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)}:null
     };
   }
 
@@ -5006,6 +5137,9 @@ export default class GameScene extends Phaser.Scene {
       this._duelStaminaCost(c.defenderRole,c.defenderId,!aWins,dTN!=='Normal');
       if(aWins){ this._knockback(eD,eA); this.stunMap.set(c.defenderId,now+STUN_MS); title=['{name} dribbles past!',{name:aName}]; }
       else { this.possRole=c.defenderRole; this._setActive(c.defenderRole,c.defenderId); this._knockback(eA,eD); this.stunMap.set(c.attackerId,now+STUN_MS); title=['{name} wins the ball!',{name:dName}]; }
+      // The losing side's helper goes down with them.
+      const lostHelper=aWins?c.defenderHelperId:c.attackerHelperId;
+      if(lostHelper) this.stunMap.set(lostHelper,now+STUN_MS);
       this.duelLockUntil=now+STUN_MS+200;
     } else if(c.type==='block'){
       if(aWins&&this.shotSeq){
@@ -5028,6 +5162,7 @@ export default class GameScene extends Phaser.Scene {
       this._setActive(c.defenderRole,c.defenderId);
       if(eD?.body){ this.matter.body.setPosition(this.ball,{x:eD.body.position.x,y:eD.body.position.y}); this.matter.body.setVelocity(this.ball,{x:0,y:0}); }
       title=['{name} blocks the shot!',{name:dName}];
+      this.stunMap.set(c.attackerId,now+STUN_MS); // a failed shot leaves the shooter stunned too
     } else if(aWins){
       this._recordGoal(c.attackerRole,c.attackerId);
       this._onGoal(c.attackerRole==='A'?'a':'b');
@@ -5042,6 +5177,7 @@ export default class GameScene extends Phaser.Scene {
       this.possRole=c.defenderRole;
       this._setActive(c.defenderRole,c.defenderId);
       title=['{name} saves it!',{name:dName}];
+      this._stunShooter(c,now);
       const eK=this._entryById(c.defenderRole,c.defenderId);
       if(eK?.body) fx={...(fx||{}),save:{x:eK.body.position.x,y:eK.body.position.y}};
       this._stat(c.defenderRole,'saves',1,c.defenderId);
@@ -5050,6 +5186,13 @@ export default class GameScene extends Phaser.Scene {
     if(c.type==='shot') this.shotSeq=null;
     this.confrontation=null;
     this.confrontResult={title,outcome,until:now+RESULT_MS,outcomeAt:now+RESULT_DELAY_MS,fx};
+  }
+
+  /** A saved shot stuns whoever struck it (and the chainer, when the
+   *  keeper faced a chained shot). */
+  _stunShooter(c,now){
+    const ids=new Set([c.attackerId,this.shotSeq?.kickerId].filter(Boolean));
+    ids.forEach(id=>this.stunMap.set(id,now+STUN_MS));
   }
 
   _onGoal(scorer){
@@ -5487,8 +5630,8 @@ export default class GameScene extends Phaser.Scene {
 
     this._resolveQueuedPass();
     const targets=this.matchStarted?this._computeTargets():[];
-    const myInput={targets,shootRequest:this.pendingShoot,shotAim:this.pendingShotAim,passTarget:this.pendingPass,confrontationChoice:this.pendingChoice,subRequest:this.pendingSub,repositionRequest:this.pendingReposition,formationChange:this.pendingFormChange,teamPanelRequest:this.pendingTeamPanelRequest};
-    this.pendingShoot=false; this.pendingShotAim=null; this.pendingPass=null; this.pendingChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingFormChange=null; this.pendingTeamPanelRequest=null;
+    const myInput={targets,shootRequest:this.pendingShoot,shotAim:this.pendingShotAim,passTarget:this.pendingPass,confrontationChoice:this.pendingChoice,helperChoice:this.pendingHelperChoice,subRequest:this.pendingSub,repositionRequest:this.pendingReposition,formationChange:this.pendingFormChange,teamPanelRequest:this.pendingTeamPanelRequest};
+    this.pendingShoot=false; this.pendingShotAim=null; this.pendingPass=null; this.pendingChoice=null; this.pendingHelperChoice=null; this.pendingSub=null; this.pendingReposition=null; this.pendingFormChange=null; this.pendingTeamPanelRequest=null;
     if(this._online()&&!amHost) this._sendInputMaybe(myInput,time);
     if(this._vsHuman()&&time-(this._lastPingAt??-1e9)>2000){
       this._lastPingAt=time;
@@ -5501,7 +5644,9 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); this._drawPaths(); this._subPanelTick(); }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); { const dp=document.getElementById('confrontation-ui'), up=dp.style.display==='flex'; document.body.classList.toggle('duel-open',up&&!dp.classList.contains('collapsed'));
+        if(this._drawerWasUp&&!up) this._teamBlockedUntil=performance.now()+TEAM_BLOCK_MS; this._drawerWasUp=up;
+        const tb=document.getElementById('sub-button'), blocked=this._teamBlocked(); if(tb.disabled!==blocked) tb.disabled=blocked; } this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -5651,7 +5796,7 @@ export default class GameScene extends Phaser.Scene {
       const sendStatics=staticKey!==this._lastStaticKey||now-(this._lastKeyframeAt??-1e9)>STATE_KEYFRAME_MS;
       if(sendStatics){ this._lastStaticKey=staticKey; this._lastKeyframeAt=now; }
       const rp=b=>({x:Math.round(b.position.x),y:Math.round(b.position.y)});
-      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},setPiece:this.setPiece?{role:this.setPiece.role,kind:this.setPiece.kind}:null,hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
+      if(this._online()) this.net.sendState({...(sendStatics?statics:{}),matchStarted:true,ball:rp(this.ball),ballH:this.ballFlight?Math.round(this.ballFlight.h):0,teamA:this.teamA.map(e=>rp(e.body)),teamB:this.teamB.map(e=>rp(e.body)),activeIdA:this.activeIdA,activeIdB:this.activeIdB,score:this.score,sp:{a:as2?as2.sp:0,b:bs?bs.sp:0},stamina:{a:as2?as2.stamina:0,b:bs?bs.stamina:0},statsAll,sentOff,possession:this.possRole,confrontation:this.confrontation?{type:this.confrontation.type,attackerRole:this.confrontation.attackerRole,defenderRole:this.confrontation.defenderRole,attackerId:this.confrontation.attackerId,defenderId:this.confrontation.defenderId,attackerHelperId:this.confrontation.attackerHelperId||null,defenderHelperId:this.confrontation.defenderHelperId||null,deadline:this.confrontation.deadline,reveal:this.confrontation.reveal||null,attackerLocked:!!this.confrontation.attackerLocked,solo:!!this.confrontation.solo,keeperReach:this.confrontation.keeperReach??null,shotLine:this.confrontation.shotLine||null}:null,confrontResult:(this.confrontResult&&now<this.confrontResult.until)?this.confrontResult:null,clock:{half:this.matchClock.half,secondsRemaining:this.matchClock.secondsRemaining,ended:this.matchClock.ended,overtime:!!this.matchClock.overtime,otElapsed:this.matchClock.otElapsed||0},stuns:stunAry,teamPanelOpen:this.teamPanelOpen,teamPanel:{...this.teamPanel},setPiece:this.setPiece?{role:this.setPiece.role,kind:this.setPiece.kind}:null,hostNow:Math.round(now),report:this.matchClock.ended?this._matchReport():null});
     }
   }
 
@@ -5732,7 +5877,27 @@ export default class GameScene extends Phaser.Scene {
         c.defenderChoice=c.type==='block'?(s?this._bestTechChoice(s,'defense'):'normal'):(s?this._aiChoice(s,tf('B')):'normal');
       }
     }
-    if((c.attackerChoice&&c.defenderChoice)||now>=c.deadline){ if(!c.attackerChoice)c.attackerChoice='normal'; if(!c.defenderChoice)c.defenderChoice='normal'; this._prepareConfrontReveal(now); }
+    // Helpers' moves (2 vs 1), from each side the same way.
+    const takeHelp=(role,inp)=>{
+      if(!inp?.helperChoice) return;
+      if(c.attackerRole===role&&c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice=inp.helperChoice;
+      if(c.defenderRole===role&&c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice=inp.helperChoice;
+    };
+    takeHelp('A',myInput); if(!aiActive) takeHelp('B',inputB);
+    if(aiActive&&c.type==='duel'){
+      const pick=(id,cat)=>{ const st=this._statsFor('B',id); return st?this._aiChoice(st,cat):'normal'; };
+      if(c.attackerRole==='B'&&c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice=pick(c.attackerHelperId,'dribble');
+      if(c.defenderRole==='B'&&c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice=pick(c.defenderHelperId,'defense');
+    }
+    // A side is ready once it has picked its own move and its helper's.
+    const aReady=c.attackerChoice&&(!c.attackerHelperId||c.attackerHelperChoice);
+    const dReady=c.defenderChoice&&(!c.defenderHelperId||c.defenderHelperChoice);
+    if((aReady&&dReady)||now>=c.deadline){
+      if(!c.attackerChoice)c.attackerChoice='normal'; if(!c.defenderChoice)c.defenderChoice='normal';
+      if(c.attackerHelperId&&!c.attackerHelperChoice) c.attackerHelperChoice='normal';
+      if(c.defenderHelperId&&!c.defenderHelperChoice) c.defenderHelperChoice='normal';
+      this._prepareConfrontReveal(now);
+    }
   }
 
   _incomingState(data){
@@ -5857,17 +6022,16 @@ export default class GameScene extends Phaser.Scene {
   /** Green from HUD_LEVEL_MID up, orange from HUD_LEVEL_LOW, red below. */
   static _hudLevel(ratio){ return ratio>=HUD_LEVEL_MID?'lvl-high':ratio>=HUD_LEVEL_LOW?'lvl-mid':'lvl-low'; }
   _paintHUD(sp,max,stamina,maxStamina){
-    const meter=(valueId,meterId,ratio,text)=>{
-      const lvl=GameScene._hudLevel(ratio);
-      const v=document.getElementById(valueId), m=document.getElementById(meterId);
-      v.textContent=text; if(v.className!==lvl) v.className=lvl;
-      if(m){ m.style.width=`${Math.round(Math.max(0,Math.min(1,ratio))*100)}%`; if(m.className!==lvl) m.className=lvl; }
+    // Just the numbers now (no bars), coloured by how much is left.
+    const meter=(valueId,ratio,text)=>{
+      const lvl=GameScene._hudLevel(ratio), v=document.getElementById(valueId);
+      if(v.textContent!==text) v.textContent=text; if(v.className!==lvl) v.className=lvl;
     };
     const maxSp=max||100;
-    meter('sp-value','sp-meter',sp/maxSp,`${Math.round(sp)}/${Math.round(maxSp)}`);
+    meter('sp-value',sp/maxSp,`${Math.round(sp)}/${Math.round(maxSp)}`);
     if(stamina==null) return;
     const ratio=stamina/(maxStamina||150);
-    meter('stamina-value','stamina-meter',ratio,`${Math.round(100*ratio)}%`);
+    meter('stamina-value',ratio,`${Math.round(100*ratio)}%`);
   }
 
   /** A banner title/outcome in this screen's language: plain English text,
@@ -5989,12 +6153,17 @@ export default class GameScene extends Phaser.Scene {
       card.querySelector('.duel-portrait').style.cssText=av.style;
       card.querySelector('.duel-portrait').textContent=av.inner;
       card.querySelector('.duel-who').innerHTML=`${d.name}${el}`;
-      card.querySelector('.duel-move').textContent=d.move==='Normal'?this._normalActionLabel(rv.type,pre==='a'):d.move;
+      card.querySelector('.duel-move').textContent=d.move==='Normal'?this._normalActionLabel(rv.type,pre[0]==='a'):d.move;
       card.classList.toggle('winner',lit&&d.winner);
       card.classList.toggle('loser',lit&&!d.winner);
     };
     const lit=!!rv.lit;
     side('a',rv.a,lit); side('d',rv.d,lit);
+    for(const pre of ['a2','d2']){
+      const card=document.getElementById(`duel-card-${pre}`); if(!card) continue;
+      card.style.display=rv[pre]?'block':'none';
+      if(rv[pre]) side(pre,rv[pre],lit);
+    }
     // Rebuilt only when the matchup changes: this runs every frame, and a
     // fresh SVG each time would restart the glowing arrow's animation.
     const vs=document.getElementById('duel-vs'), key=`${rv.a.element}|${rv.d.element}|${rv.a.color}|${rv.d.color}`;
@@ -6025,6 +6194,7 @@ export default class GameScene extends Phaser.Scene {
       document.getElementById('confrontation-title').textContent=waiting;
       document.getElementById('conf-normal').style.display='none';
       document.getElementById('conf-tech-list').innerHTML='';
+      this._renderHelperRow(confrontation,null);
       const info=document.getElementById('confrontation-player-info'); info.innerHTML=''; info.dataset.key='';
       const rem=Math.max(0,confrontation.deadline-now);
       document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
@@ -6059,21 +6229,49 @@ export default class GameScene extends Phaser.Scene {
     const oppStats=this._statsFor(oppRole,oppId);
     const side=(label,st)=>`<span class="conf-side"><span class="conf-who">${label}</span>${st?.element?this._elBadge(st.element):'<span class="el-badge">—</span>'}</span>`;
     const myCol=this._css3(this.role==='A'?this.teamColorA:this.teamColorB), oppCol=this._css3(this.role==='A'?this.teamColorB:this.teamColorA);
-    const infoKey=stats?`${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
+    // 2 vs 1: who's helping which side (see _duelHelper).
+    const myHelpId=amA?confrontation.attackerHelperId:confrontation.defenderHelperId;
+    const oppHelpId=amA?confrontation.defenderHelperId:confrontation.attackerHelperId;
+    const helpName=(role,id)=>{ const h=id&&this._statsFor(role,id); return h?(h.nickname||h.name):null; };
+    const myHelp=helpName(this.role,myHelpId), oppHelp=helpName(oppRole,oppHelpId);
+    const helpLine=(myHelp||oppHelp)?`<div class="conf-help">${[myHelp?tr('{name} helps you',{name:myHelp}):null,oppHelp?tr('{name} helps them',{name:oppHelp}):null].filter(Boolean).join(' · ')} — ${myHelp&&oppHelp?'2 vs 2':myHelp?'2 vs 1':'1 vs 2'}</div>`:'';
+    // The drawer goes one player at a time: your own move, then (2 vs 1)
+    // your helper's, each with their picture; then it waits for the rival.
+    const ck=this._confKey(confrontation);
+    const mainPicked=this._mainPick?.key===ck||!!myChoice;
+    const helperStats=isDuel&&myHelpId?this._statsFor(this.role,myHelpId):null;
+    const helperPicked=this._helperPick?.key===ck||!!(amA?confrontation.attackerHelperChoice:confrontation.defenderHelperChoice);
+    const step=!mainPicked?'main':(helperStats&&!helperPicked)?'helper':'done';
+    if(panel.dataset.step!==step) panel.dataset.step=step;
+    if(step==='helper') document.getElementById('confrontation-title').textContent=tr('{name} helps you — pick their move',{name:helperStats.nickname||helperStats.name});
+    if(step==='done') document.getElementById('confrontation-title').textContent=tr('Move picked — waiting for your rival…');
+    const who=step==='helper'?helperStats:stats, whoId=step==='helper'?myHelpId:relId, whoRp=whoId?getPlayerById(whoId):null;
+    const portrait=()=>{ const av=this._avatarFill(whoRp,myCol); return `<span class="sheet-portrait" style="${av.style}">${av.inner}</span>`; };
+    const infoKey=stats?`${step}|${whoId}|${Math.round(who?.sp??0)}|${myHelp}|${oppHelp}|${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
     const info=document.getElementById('confrontation-player-info');
     // Rewritten only when something in it changes (this runs every frame):
     // the wheel's glowing arrow would otherwise restart its animation.
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
-      const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,68)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
-      info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}`:'';
+      const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,44)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
+      info.innerHTML=stats?`<div class="sheet-head">${portrait()}<div class="sheet-who"><b>${whoRp?.name||who?.name||''}</b><span class="sheet-pt ${GameScene._hudLevel((who?.sp??0)/((who?.maxSP)||1))}">PT ${Math.round(who?.sp??0)}/${Math.round(who?.maxSP??0)}</span>${helpLine}</div>${matchup}</div>`:'';
     }
     // One button per technique this player has in the category — a player
     // with more than one of the same kind (see techniquesFor) can pick
     // whichever they want, not just whichever happens to be "the" one.
     const techWrap=document.getElementById('conf-tech-list'); techWrap.innerHTML='';
     const techs=stats?techniquesFor(stats,techId):[];
+    // A 2x2 grid of choices, the normal action first; more than four go on
+    // pages (◂ ▸). The page is kept per confrontation (ck, above).
+    if(this._techPageKey!==ck){ this._techPageKey=ck; this._techPage=0; }
+    const options=['normal',...techs.map((_,i)=>i)];
+    const pages=Math.max(1,Math.ceil(options.length/CHOICES_PER_PAGE));
+    this._techPage=Phaser.Math.Clamp(this._techPage||0,0,pages-1);
+    const shown=new Set(options.slice(this._techPage*CHOICES_PER_PAGE,(this._techPage+1)*CHOICES_PER_PAGE));
+    normalBtn.style.display=shown.has('normal')?'block':'none';
+    this._renderPager(document.getElementById('conf-pager'),this._techPage,pages,'page');
     techs.forEach((tech,idx)=>{
+      if(!shown.has(idx)) return;
       const btn=document.createElement('button');
       btn.className='conf-btn nes-btn'; btn.dataset.idx=idx;
       // The technique's own element (its type), which needn't be the player's.
@@ -6084,8 +6282,115 @@ export default class GameScene extends Phaser.Scene {
       if(myChoiceIsTech&&myChoice.tech===idx) btn.classList.add('is-primary');
       techWrap.appendChild(btn);
     });
+    this._renderHelperRow(confrontation,step==='helper'?helperStats:null,techId);
     const rem=Math.max(0,confrontation.deadline-now);
     document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
+  }
+  /** Keeps the in-match HUD from overlapping itself, whatever the screen.
+   *  Top: the result and "waiting" banners go under the scoreboard, and the
+   *  corner badges stop short of it. Bottom: the duel panel and the
+   *  set-piece hint sit above whatever is down there in their way (the
+   *  PT/stamina panel, the camera pad, Team). A duel panel too tall for the
+   *  room left goes to columns (wide screens), then drops the element wheel. */
+  _layoutHud(){
+    const $=id=>document.getElementById(id);
+    const shown=el=>!!el&&el.getClientRects().length>0&&getComputedStyle(el).display!=='none';
+    const H=window.innerHeight, W=window.innerWidth, GAP=6;
+    const sb=$('scoreboard'), sbr=shown(sb)?sb.getBoundingClientRect():null;
+    let top=sbr?sbr.bottom+GAP:8;
+    if(sbr){
+      const badge=$('mode-badge'), room=$('room-ui'), stats=$('sp-bar-wrap');
+      if(badge) badge.style.maxWidth=`${Math.max(40,W-sbr.right-GAP-8)}px`;
+      // The PT/stamina chip in the top-left corner, dropping under the
+      // scoreboard on a screen too narrow for both side by side; the online
+      // room tag goes under the chip.
+      let leftTop=8;
+      if(shown(stats)){
+        stats.style.top='8px';
+        if(stats.getBoundingClientRect().right>sbr.left-GAP) stats.style.top=`${sbr.bottom+GAP}px`;
+        leftTop=stats.getBoundingClientRect().bottom+GAP;
+      }
+      if(room){ room.style.top=`${leftTop}px`; room.style.maxWidth=`${Math.max(40,(leftTop>sbr.bottom?W:sbr.left)-GAP-8)}px`; }
+    }
+    const topUnderScore=top;
+    const banners=['confrontation-result','pause-wait-banner'].map($).filter(Boolean);
+    banners.forEach(el=>el.classList.remove('hud-yield'));
+    for(const el of banners){
+      el.style.top=`${top}px`;
+      if(shown(el)) top=el.getBoundingClientRect().bottom+GAP;
+    }
+    // What's along the bottom, as [left, right, top] boxes.
+    const bottoms=[];
+    for(const el of [$('sub-button'),$('joy-base'),$('wasd-pad')]) if(shown(el)&&getComputedStyle(el).visibility!=='hidden'){ const r=el.getBoundingClientRect(); if(r.width&&r.height) bottoms.push(r); }
+    const above=(left,right)=>{ let y=H; for(const r of bottoms) if(r.right>left&&r.left<right) y=Math.min(y,r.top); return H-y+GAP; };
+    const hint=$('setpiece-hint');
+    if(shown(hint)){ const r=hint.getBoundingClientRect(); hint.style.bottom=`${above(r.left,r.right)}px`; }
+    const panel=$('confrontation-ui');
+    // Folded, the drawer is only its title bar: the camera pad and Team come
+    // back (to scroll and draw), lifted just above it.
+    const folded=shown(panel)&&panel.classList.contains('collapsed');
+    for(const el of [$('scroll-controls'),$('sub-button')]) if(el) el.style.bottom=folded?`${panel.offsetHeight+GAP}px`:'';
+    if(shown(panel)&&!folded){
+      const modes=W>=700?[[],['wide'],['wide','tight'],['tight']]:[[],['tight']];
+      // A drawer along the bottom edge (the pad and Team step aside while it's up).
+      const apply=m=>{ panel.classList.toggle('wide',m.includes('wide')); panel.classList.toggle('tight',m.includes('tight')); panel.style.bottom='0px'; return H-panel.offsetHeight; };
+      // The first layout that fits under the banners; failing that, under
+      // the scoreboard alone, the banners giving way while you choose;
+      // failing that too, whichever layout is shortest.
+      let ok=modes.find(m=>apply(m)>=top);
+      if(!ok){
+        banners.forEach(el=>el.classList.add('hud-yield'));
+        ok=modes.find(m=>apply(m)>=topUnderScore);
+      }
+      if(!ok){ let best=modes[0],bestTop=-Infinity; for(const m of modes){ const t=apply(m); if(t>bestTop){ bestTop=t; best=m; } } apply(best); }
+    }
+  }
+  /** Team stays blocked for TEAM_BLOCK_MS after a duel's drawer goes. */
+  _teamBlocked(){ return performance.now()<(this._teamBlockedUntil||0); }
+  /** Folds the duel drawer down to its title bar (the camera pad and Team
+   *  come back, to scroll and draw) or opens it again. */
+  _setDuelFolded(folded){
+    const panel=document.getElementById('confrontation-ui'), btn=document.getElementById('conf-collapse');
+    panel.classList.toggle('collapsed',folded);
+    btn.textContent=folded?'▴':'▾';
+    btn.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
+    document.body.classList.toggle('duel-open',!folded&&panel.style.display==='flex');
+    this._layoutHud();
+  }
+  /** ◂ n/N ▸ under a choice grid, or nothing when it all fits on one page.
+   *  The buttons carry data-<attr>="-1"/"1" (see the listeners in create). */
+  _renderPager(el,page,pages,attr){
+    if(!el) return;
+    if(pages<=1){ if(el.innerHTML) el.innerHTML=''; el.style.display='none'; return; }
+    const html=`<button class="conf-btn nes-btn" data-${attr}="-1"${page<=0?' disabled':''}>◂</button><span>${page+1}/${pages}</span><button class="conf-btn nes-btn" data-${attr}="1"${page>=pages-1?' disabled':''}>▸</button>`;
+    if(el.dataset.html!==html){ el.dataset.html=html; el.innerHTML=html; }
+    el.style.display='flex';
+  }
+  /** Which confrontation this is, for remembering a pick across frames. */
+  _confKey(c){ return c?`${c.type}|${c.attackerId}|${c.defenderId}`:''; }
+  /** 2 vs 1: your helper's own row — their name, a normal action and a
+   *  button per technique of the duel's kind (greyed without the PT). */
+  _renderHelperRow(c,hs,cat){
+    const row=document.getElementById('conf-help-row'); if(!row) return;
+    if(!hs){ if(row.innerHTML) row.innerHTML=''; row.style.display='none'; return; }
+    const pick=this._helperPick?.key===this._confKey(c)?this._helperPick.choice:null;
+    const isTech=(i)=>pick&&typeof pick==='object'&&pick.tech===i;
+    const btn=(v,label,disabled,on)=>`<button class="conf-btn nes-btn${on?' is-primary':''}" data-hidx="${v}"${disabled?' disabled':''}>${label}</button>`;
+    const techs=techniquesFor(hs,cat);
+    // Same 2x2 grid and pages as the main choices.
+    const ck=this._confKey(c);
+    if(this._helpPageKey!==ck){ this._helpPageKey=ck; this._helpPage=0; }
+    const options=['normal',...techs.map((_,i)=>i)];
+    const pages=Math.max(1,Math.ceil(options.length/CHOICES_PER_PAGE));
+    this._helpPage=Phaser.Math.Clamp(this._helpPage||0,0,pages-1);
+    const shown=options.slice(this._helpPage*CHOICES_PER_PAGE,(this._helpPage+1)*CHOICES_PER_PAGE);
+    const pager=pages>1?`<div class="conf-pager"><button class="conf-btn nes-btn" data-hpage="-1"${this._helpPage<=0?' disabled':''}>◂</button><span>${this._helpPage+1}/${pages}</span><button class="conf-btn nes-btn" data-hpage="1"${this._helpPage>=pages-1?' disabled':''}>▸</button></div>`:'';
+    const html=`<div class="conf-help-who">${tr('{name} (helping)',{name:hs.nickname||hs.name})} — PT ${Math.round(hs.sp)}/${Math.round(hs.maxSP)}</div>`
+      +shown.map(o=>o==='normal'?btn('normal',this._normalActionLabel('duel',cat==='dribble'),false,pick==='normal')
+        :btn(o,`${techs[o].name}<span class="cost">${techs[o].element?`${this._elBadge(techs[o].element)} · `:''}${techs[o].cost} PT</span>`,hs.sp<techs[o].cost,isTech(o))).join('')
+      +pager;
+    if(row.dataset.html!==html){ row.dataset.html=html; row.innerHTML=html; }
+    row.style.display='grid';
   }
 
   _syncGfx(){

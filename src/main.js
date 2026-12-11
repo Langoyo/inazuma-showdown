@@ -37,6 +37,20 @@ translateStatic();
 
 const game = new Phaser.Game(config);
 
+// Phone rotations: Phaser measures its container the moment the resize
+// event fires, which on a phone can be before the page has laid out the new
+// orientation, so it kept the previous one's size (turned back to portrait,
+// the view stayed landscape-shaped and the pitch was cut off). Measure again
+// once things have settled.
+let refitTimers = [];
+const refitGame = () => {
+  refitTimers.forEach(clearTimeout);
+  refitTimers = [60, 250, 600].map((ms) => setTimeout(() => game.scale.refresh(), ms));
+};
+window.addEventListener('resize', refitGame);
+window.addEventListener('orientationchange', refitGame);
+window.visualViewport?.addEventListener('resize', refitGame);
+
 // Dev-only hook so the Playwright suite (and manual debugging) can reach
 // into live scene state — Vite strips this whole block out of
 // `vite build`'s production output (import.meta.env.DEV is inlined to

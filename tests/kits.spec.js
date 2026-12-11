@@ -106,14 +106,14 @@ test.describe('kits and emblems', () => {
       const s = window.__scene, out = [];
       for (const [sp, sta] of [[100, 150], [50, 60], [10, 20]]) {
         s._paintHUD(sp, 100, sta, 150);
-        out.push([document.getElementById('sp-value').className, document.getElementById('stamina-value').className, document.getElementById('sp-meter').style.width]);
+        out.push([document.getElementById('sp-value').className, document.getElementById('stamina-value').className, document.getElementById('sp-value').textContent]);
       }
       return out;
     });
     expect(r).toEqual([
-      ['lvl-high', 'lvl-high', '100%'],
-      ['lvl-mid', 'lvl-mid', '50%'],
-      ['lvl-low', 'lvl-low', '10%'],
+      ['lvl-high', 'lvl-high', '100/100'],
+      ['lvl-mid', 'lvl-mid', '50/100'],
+      ['lvl-low', 'lvl-low', '10/100'],
     ]);
   });
 });

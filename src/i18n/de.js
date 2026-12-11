@@ -371,4 +371,11 @@ export default {
   "Kick-off: tap a teammate to pass": "Anstoß: tippe einen Mitspieler zum Passen an",
   "Hide the choices to see the pitch": "Auswahl ausblenden, um das Spielfeld zu sehen",
   "Show the choices": "Auswahl zeigen",
+  "{name} helps you": "{name} hilft dir",
+  "{name} helps them": "{name} hilft ihnen",
+  "{name} (helping)": "{name} (hilft)",
+  "{name} helps you — pick their move": "{name} hilft dir — wähle seinen Zug",
+  "Move picked — waiting for your rival…": "Zug gewählt — warte auf deinen Gegner…",
+  "Previous page": "Vorherige Seite",
+  "Next page": "Nächste Seite",
 };

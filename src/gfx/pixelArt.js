@@ -47,7 +47,7 @@ const FACES = {
     '.osssssssso.',
     '.osssesseso.',
     '.oSssesseso.',
-    '..oSsssssmo.',
+    '..oSsssssso.',
     '...ooSssoo..',
   ],
   d: [
@@ -58,7 +58,7 @@ const FACES = {
     '.osssssssso.',
     '.ossessesso.',
     '.oSsessesSo.',
-    '..ossmmsso..',
+    '..osssssso..',
     '...ooSSoo...',
   ],
   r: [
@@ -69,7 +69,7 @@ const FACES = {
     '..osssssssso',
     '..osssssseso',
     '..oSssssseso',
-    '...oSsssssmo',
+    '...oSsssssso',
     '....ooSssoo.',
   ],
   u: [
@@ -356,6 +356,15 @@ const HAIR_STYLES = [
   },
 ];
 export const HAIR_STYLE_COUNT = HAIR_STYLES.length;
+// A buzzcut: stubble hugging the skull, the face and ears left clear. Used
+// by the kit previews (so the kit is what you look at), not in matches.
+const BUZZ_HAIR = {
+  d: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhHho.', '.oH......Ho.'],
+  dr: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhhho.', '.oHh........'],
+  r: ['............', '............', '...oooooo...', '..ohHhhHho..', '..ohhhhhhhho', '..oHhh......', '..oHh.......'],
+  u: ['............', '............', '...oooooo...', '..ohHhhHho..', '.ohHhhhhHho.', '.oHhHhhHhHo.', '.oHhhhhhhHo.', '..oHhhhhHo..'],
+};
+BUZZ_HAIR.ur = BUZZ_HAIR.u;
 const BASE_PAL = {
   o: '#1a1a2e', s: '#f6c9a0', S: '#d99a72', e: '#1e1e28', m: '#b0604a', b: '#2a2a2a', B: '#555555', g: '#c6ff4a',
 };
@@ -363,7 +372,7 @@ const BASE_PAL = {
 const TINT_PAL = { k: '#ffffff', K: '#b4b4b4', h: '#d8d8d8', H: '#8f8f8f', L: '#ffffff' };
 
 export const TEX = {
-  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair',
+  plBase: 'px-pl-base', plKeeper: 'px-pl-keeper', plHair: 'px-pl-hair', plHairBuzz: 'px-pl-hair-buzz',
   plShirt: 'px-pl-shirt', plSleeves: 'px-pl-sleeves', plShorts: 'px-pl-shorts', plSocks: 'px-pl-socks',
   ball: 'px-ball', shadow: 'px-shadow', ring: 'px-ring', ellipse: 'px-ellipse', arrow: 'px-arrow',
   drop: 'px-drop', pitch: 'px-pitch',
@@ -403,11 +412,13 @@ function makePlayers(scene) {
   sheet(scene, TEX.plShorts, PLAYER_MAPS, (c) => (c === 'w' || c === 'W' ? shadeOf(c) : null));
   sheet(scene, TEX.plSocks, PLAYER_MAPS, (c, y) => (isSock(c, y) ? shadeOf(c) : null));
   // Hair doesn't move with the run cycle: one picture per view.
-  HAIR_STYLES.forEach((views, i) => {
-    const pad = (rows) => [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+  const pad = (rows) => [...rows, ...Array(PLAYER_H - rows.length).fill('.'.repeat(PLAYER_W))];
+  const hairSheet = (key, views) => {
     const frames = Object.fromEntries(DIRS.flatMap((d) => PLAYER_FRAMES.map((f) => [playerFrame(d, f), pad(views[d])])));
-    sheet(scene, hairTexture(i), frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
-  });
+    sheet(scene, key, frames, (c) => (c === 'o' ? BASE_PAL.o : TINT_PAL[c] && 'hHL'.includes(c) ? TINT_PAL[c] : null));
+  };
+  HAIR_STYLES.forEach((views, i) => hairSheet(hairTexture(i), views));
+  hairSheet(TEX.plHairBuzz, BUZZ_HAIR);
 }
 
 // ---- ball --------------------------------------------------------------------
@@ -532,16 +543,27 @@ const PITCH_THEMES = {
 // ---- pitch & goals -----------------------------------------------------------------
 /** The whole ground, run-off included, at half resolution: mown stripes, a
  *  light speckle, chunky white markings and the two goal nets. World layout
- *  in: { fieldW, fieldH, runoff, goalHalfWidth, goalDepth, paW, paH }. The
- *  image's top-left is world (0, -runoff). */
+ *  in: { fieldW, fieldH, runoff, goalHalfWidth, goalDepth, paW, paH, margin }.
+ *  `margin` (world px) of surround is added on every side, for the camera to
+ *  see past the pitch; the image's top-left is world (-margin, -runoff-margin). */
 function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
   const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
-  const H = FH + top * 2;
-  const tex = scene.textures.createCanvas(key, W, H);
+  const H = FH + top * 2, M = Math.round((L.margin || 0) / A);
+  const tex = scene.textures.createCanvas(key, W + 2 * M, H + 2 * M);
   const ctx = tex.getContext();
   const fill = (col, x, y, w = 1, h = 1) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+  // The surround the camera can see past the touchlines and the run-off:
+  // the apron's darker band colour, speckled. Then everything else is drawn
+  // offset by it.
+  if (M) {
+    fill(theme.apron[1], 0, 0, W + 2 * M, H + 2 * M);
+    let s2 = 7654321;
+    const r2 = () => ((s2 = (s2 * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let i = 0; i < (W + 2 * M) * (H + 2 * M) * 0.03; i++) fill(r2() < 0.5 ? `rgba(255,255,255,${theme.speckle})` : `rgba(0,0,0,${theme.speckle})`, Math.floor(r2() * (W + 2 * M)), Math.floor(r2() * (H + 2 * M)));
+    ctx.translate(M, M);
+  }
 
   // Bands every 40 art px (80 world): mown stripes on grass, flat for themes
   // whose two colours match. The apron behind each goal has its own pair.
@@ -549,8 +571,10 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   for (let y = 0; y < H; y++) {
     const onField = y >= top && y < top + FH;
     const light = Math.floor((y - top + BAND * 100) / BAND) % 2 === 0;
-    const [l, d] = onField ? theme.field : theme.apron;
-    fill(light ? l : d, 0, y, W, 1);
+    // Off the field (the run-off behind each goal) it's one flat colour,
+    // the same as the surround past it, so the outside reads as one piece.
+    if (!onField) { fill(theme.apron[1], 0, y, W, 1); continue; }
+    fill(light ? theme.field[0] : theme.field[1], 0, y, W, 1);
   }
   // Seeded noise (the same every load), used by the speckle and the extras.
   let seed = 1234567;
@@ -594,6 +618,7 @@ function makePitch(scene, L, key = TEX.pitch, theme = PITCH_THEMES.classic) {
   for (const [ccx, ccy] of [[0, y0], [W, y0], [0, y1], [W, y1]]) arc(ccx, ccy, 5, (x, y) => y >= y0 && y <= y1);
 
   paintGoals(ctx, L);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
 }
@@ -620,18 +645,21 @@ function paintGoals(ctx, L) {
   }
 }
 
-/** A stadium field: `image` (a top-down render the size of the pitch
- *  texture, run-off included) with the game's own goals drawn on it, as
- *  texture `key`. Same size and placement as TEX.pitch. */
+/** A stadium field: `image` (a top-down render of the pitch, run-off and
+ *  `L.margin` of surround on every side) with the game's own goals drawn on
+ *  it, as texture `key`. Same size and placement as TEX.pitch. */
 export function makeFieldTexture(scene, key, image, L) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
-  const W = Math.round(L.fieldW / A), H = Math.round(L.fieldH / A) + Math.round(L.runoff / A) * 2;
+  const M = Math.round((L.margin || 0) / A);
+  const W = Math.round(L.fieldW / A) + 2 * M, H = Math.round(L.fieldH / A) + Math.round(L.runoff / A) * 2 + 2 * M;
   const tex = scene.textures.createCanvas(key, W, H);
   const ctx = tex.getContext();
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(image, 0, 0, W, H);
+  ctx.translate(M, M);
   paintGoals(ctx, L);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
   tex.refresh();
   return key;
 }

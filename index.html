@@ -78,16 +78,18 @@
     #confrontation-timer-wrap { pointer-events: none; }
     .conf-btn, #conf-collapse { pointer-events: auto; }
 
+    /* In-match HUD panels: see-through, so the pitch underneath still shows. */
+    :root { --hud-glass: rgba(42,42,42,0.62); }
     #room-ui, #mode-badge {
       position: fixed; top: 8px; z-index: 10; font-size: 13px;
-      background: var(--panel); padding: 5px 10px; border: 3px solid #000;
+      background: var(--hud-glass); padding: 5px 10px; border: 3px solid #000;
     }
     #room-ui { left: 8px; }
-    #mode-badge { right: 8px; background: var(--gold); color: #1b1b1b; font-weight: bold; }
-    #mode-badge.is-multi { background: var(--blue); color: #fff; }
+    #mode-badge { right: 8px; background: rgba(255,217,102,0.72); color: #1b1b1b; font-weight: bold; }
+    #mode-badge.is-multi { background: rgba(51,153,255,0.72); color: #fff; }
     #scoreboard {
       position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--panel); padding: 6px 18px; border: 3px solid #000; text-align: center;
+      background: var(--hud-glass); padding: 6px 18px; border: 3px solid #000; text-align: center;
       /* Centred with left:50% its width would be capped at half the screen;
          size it to its content instead (names, emblems, score). */
       width: max-content; max-width: calc(100vw - 16px);
@@ -109,15 +111,18 @@
       .score-emblem { width: 30px; height: 23px; }
     }
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+    /* Your player's PT and stamina: a small chip in the top-left corner,
+       the numbers coloured by what's left (see below and _paintHUD). */
     #sp-bar-wrap {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--panel); padding: 7px 16px;
-      font-size: 15px; font-weight: bold; border: 3px solid #000;
+      position: fixed; top: 8px; left: 8px; z-index: 10;
+      background: var(--hud-glass); padding: 3px 7px;
+      font-size: 11px; font-weight: bold; border: 2px solid #000; line-height: 1.3;
     }
     /* PT and stamina, coloured by how much is left: green when full or
        nearly, orange from about half, red when low (_paintHUD). */
-    #sp-bar-wrap { display: flex; gap: 14px; align-items: flex-start; }
-    .hud-stat { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; white-space: nowrap; }
+    #sp-bar-wrap { display: flex; flex-direction: column; gap: 1px; }
+    .hud-stat { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+    .hud-stat b { opacity: 0.7; font-weight: normal; }
     .hud-meter { display: block; height: 5px; background: #000; border: 1px solid #000; }
     .hud-meter i { display: block; height: 100%; width: 100%; transition: width .25s linear, background-color .25s; }
     #sp-value.lvl-high, #stamina-value.lvl-high { color: var(--green); }
@@ -145,8 +150,11 @@
       display: none; align-items: center; justify-content: center; gap: 10px;
       background: rgba(0,0,10,0.45);
     }
+    .duel-side { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+    .duel-card.helper { display: none; transform: scale(0.85); transform-origin: top center; margin-top: -6px; }
+    .duel-card.helper.loser { transform: scale(0.78); }
     .duel-card {
-      width: 38vw; max-width: 200px; padding: 12px 10px;
+      width: 34vw; max-width: 200px; padding: 12px 10px; box-sizing: border-box;
       border: 4px solid var(--grey); background: var(--panel);
       text-align: center; transition: transform 220ms ease, opacity 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
     }
@@ -180,6 +188,10 @@
       position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); z-index: 20;
       display: none; flex-direction: column; align-items: center; gap: 8px; max-width: 96vw;
     }
+    #conf-help-row { display: none; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 96vw; padding-top: 4px; border-top: 2px dashed rgba(255,217,102,0.5); }
+    #conf-help-row .conf-help-who { flex-basis: 100%; text-align: center; font-size: 11px; color: var(--gold); }
+    #confrontation-ui.collapsed #conf-help-row { display: none !important; }
+    .conf-help { margin-top: 4px; font-size: 11px; color: var(--gold); text-align: center; }
     #conf-collapse { align-self: flex-end; font-size: 11px; padding: 0 8px; }
     #confrontation-ui.collapsed #confrontation-player-info,
     #confrontation-ui.collapsed #confrontation-buttons { display: none; }
@@ -767,6 +779,114 @@
        stay circular/their own shape; this is just the face inside. */
     .av, .pin-avatar { image-rendering: pixelated; }
 
+    /* ---- In-match HUD: everything over the pitch is see-through, so the
+       play underneath still shows. Panels and dialogs get a glass
+       background; buttons fade back a little and come up full on touch. */
+    #confrontation-result, #confrontation-title, #confrontation-player-info,
+    #pause-wait-banner, #joy-base { background: var(--hud-glass); }
+    #setpiece-hint { background: rgba(20,20,43,0.62); }
+    #duel-reveal { background: rgba(0,0,10,0.25); }
+    #sub-button, .conf-btn, #conf-collapse, #scroll-controls button { opacity: 0.8; }
+    #sub-button:hover, #sub-button:active, .conf-btn:hover, .conf-btn:active,
+    #conf-collapse:hover, #conf-collapse:active,
+    #scroll-controls button:hover, #scroll-controls button:active { opacity: 1; }
+    /* ---- Compact duel panel: small buttons in rows, costs inline, a
+       smaller wheel — it covers as little of the pitch as it can. */
+    #confrontation-ui { gap: 4px; }
+    #confrontation-title { font-size: 11px; padding: 3px 10px; }
+    #confrontation-player-info { font-size: 12px; padding: 3px 8px; }
+    .conf-matchup { font-size: 12px; gap: 6px; margin-top: 2px; }
+    #confrontation-timer-wrap { width: 180px; height: 6px; }
+    #confrontation-buttons, #conf-help-row { gap: 4px; width: min(96vw, 400px); max-width: none; }
+    .conf-btn.nes-btn { min-width: 0; font-size: 11px; padding: 3px 8px; line-height: 1.25; margin: 0; }
+    .conf-btn .cost { display: inline; font-size: 10px; margin: 0 0 0 5px; }
+    /* ---- Duel choices: a 2x2 grid of equal boxes (normal action first),
+       pages beyond four, the same for the helper's row. */
+    #confrontation-buttons, #conf-help-row {
+      display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 4px;
+      width: min(92vw, 340px); max-width: none;
+    }
+    #conf-help-row { display: none; }
+    #conf-help-row .conf-help-who { grid-column: 1 / -1; }
+    .conf-pager { grid-column: 1 / -1; display: none; align-items: center; justify-content: center; gap: 10px; font-size: 11px; }
+    .conf-pager .conf-btn.nes-btn { min-height: 0; padding: 1px 12px; }
+    #confrontation-buttons .conf-btn.nes-btn, #conf-help-row > .conf-btn.nes-btn {
+      width: 100%; height: 42px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden; text-overflow: ellipsis;
+    }
+    #confrontation-buttons .conf-btn .cost, #conf-help-row .conf-btn .cost { display: block; margin: 1px 0 0; }
+    /* ---- No HUD overlaps (positions set by _layoutHud). */
+    #confrontation-result.hud-yield, #pause-wait-banner.hud-yield { visibility: hidden; }
+    #mode-badge, #room-ui { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    /* A duel panel too tall for the room: its parts side by side… */
+    #confrontation-ui.wide {
+      display: grid !important; grid-template-columns: auto auto auto; align-items: start; justify-items: center;
+      grid-template-areas: "title title collapse" "info buttons help" "timer buttons help"; column-gap: 8px; max-width: 98vw;
+    }
+    #confrontation-ui.wide #conf-collapse { grid-area: collapse; justify-self: end; }
+    #confrontation-ui.wide #confrontation-title { grid-area: title; }
+    #confrontation-ui.wide #confrontation-player-info { grid-area: info; }
+    #confrontation-ui.wide #confrontation-timer-wrap { grid-area: timer; width: 100%; }
+    #confrontation-ui.wide #confrontation-buttons { grid-area: buttons; width: min(30vw, 300px); }
+    #confrontation-ui.wide #conf-help-row { grid-area: help; width: min(30vw, 300px); border-top: 0; border-left: 2px dashed rgba(255,217,102,0.5); padding: 0 0 0 6px; }
+    /* …and then without the element wheel. */
+    #confrontation-ui.tight .conf-matchup svg, #confrontation-ui.tight .conf-matchup .conf-side .el-badge + svg { display: none; }
+    #confrontation-ui.tight .conf-matchup { margin-top: 0; }
+    /* ---- The duel drawer: slides up from the bottom edge, full width, one
+       player's pick at a time (data-step: main → helper → done). */
+    #confrontation-ui {
+      left: 0; right: 0; bottom: 0; transform: none; max-width: none; width: auto;
+      align-items: center; gap: 6px; pointer-events: auto;
+      padding: 14px 12px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(30,30,52,0.94), rgba(16,16,28,0.96));
+      border-top: 3px solid var(--gold); border-radius: 12px 12px 0 0;
+      box-shadow: 0 -8px 22px rgba(0,0,0,0.55);
+      animation: drawer-up .2s ease-out;
+    }
+    @keyframes drawer-up { from { transform: translateY(40%); opacity: 0.3; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #confrontation-ui { animation: none; } }
+    /* A grab handle; ▾ folds the drawer down to its title. */
+    #confrontation-ui::before { content: ''; position: absolute; top: 5px; left: 50%; width: 42px; height: 4px; margin-left: -21px; border-radius: 2px; background: rgba(255,255,255,0.35); }
+    #conf-collapse { position: absolute; top: 6px; right: 8px; }
+    #confrontation-ui { touch-action: none; }
+    #confrontation-ui::before { cursor: grab; }
+    #confrontation-title, #confrontation-player-info { background: transparent; border: 0; }
+    #confrontation-title { font-size: 12px; color: var(--gold); padding: 0 34px; text-align: center; }
+    #confrontation-player-info { padding: 0; width: min(94vw, 420px); }
+    .sheet-head { display: flex; align-items: center; gap: 10px; }
+    .sheet-portrait { flex: 0 0 52px; width: 52px; height: 52px; border: 3px solid #000; outline: 2px solid var(--gold); display: flex; align-items: center; justify-content: center; font-weight: bold; image-rendering: pixelated; }
+    .sheet-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+    .sheet-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sheet-pt { font-size: 11px; color: var(--green); }
+    .sheet-head .conf-matchup { flex: 0 0 auto; flex-direction: column; gap: 0; font-size: 10px; margin: 0; }
+    .sheet-head .conf-help { text-align: left; margin-top: 2px; }
+    #confrontation-timer-wrap { width: min(94vw, 420px); height: 4px; border: 0; background: rgba(255,255,255,0.12); }
+    #confrontation-buttons, #conf-help-row { width: min(94vw, 420px); }
+    #conf-help-row { border-top: 0; padding-top: 0; }
+    #conf-help-row .conf-help-who { display: none; }
+    #confrontation-ui[data-step="helper"] #confrontation-buttons,
+    #confrontation-ui[data-step="done"] #confrontation-buttons { display: none; }
+    #confrontation-ui[data-step="main"] #conf-help-row,
+    #confrontation-ui[data-step="done"] #conf-help-row { display: none !important; }
+    #confrontation-ui.collapsed { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+    #confrontation-ui.collapsed #confrontation-timer-wrap { display: none; }
+    /* While it's up, the camera pad and Team step aside. */
+    body.duel-open #scroll-controls, body.duel-open #sub-button { visibility: hidden; }
+    /* Wide, short screens: the player on the left, the choices on the right. */
+    #confrontation-ui.wide {
+      display: grid !important; grid-template-columns: minmax(200px, 340px) minmax(260px, 420px); justify-content: center;
+      grid-template-areas: "title title" "info buttons" "timer buttons"; column-gap: 16px; row-gap: 6px; align-items: center;
+    }
+    #confrontation-ui.wide #confrontation-player-info, #confrontation-ui.wide #confrontation-timer-wrap { width: 100%; }
+    #confrontation-ui.wide #confrontation-buttons, #confrontation-ui.wide #conf-help-row { grid-area: buttons; width: 100%; border-left: 0; padding: 0; }
+    /* Small page buttons under the choice grids. */
+    #confrontation-buttons .conf-pager .conf-btn.nes-btn, #conf-help-row .conf-pager .conf-btn.nes-btn {
+      width: auto; height: 20px; min-height: 0; padding: 0 10px; font-size: 10px; line-height: 1;
+    }
+    .conf-pager { gap: 8px; font-size: 10px; }
+    /* The drawer's PT, coloured by what's left like the corner chip. */
+    .sheet-pt.lvl-high { color: var(--green); } .sheet-pt.lvl-mid { color: var(--orange); } .sheet-pt.lvl-low { color: var(--red); }
+    .profile-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; font-size: 12px; }
   </style>
 </head>
 <body>
@@ -838,8 +958,8 @@
   <div id="pause-wait-banner" style="display:none;"></div>
   <div id="game-container"></div>
   <div id="sp-bar-wrap">
-    <span class="hud-stat">PT: <span id="sp-value" class="lvl-high">100/100</span><span class="hud-meter"><i id="sp-meter" class="lvl-high"></i></span></span>
-    <span class="hud-stat">STA: <span id="stamina-value" class="lvl-high">100%</span><span class="hud-meter"><i id="stamina-meter" class="lvl-high"></i></span></span>
+    <span class="hud-stat"><b>PT</b><span id="sp-value" class="lvl-high">100/100</span></span>
+    <span class="hud-stat"><b>STA</b><span id="stamina-value" class="lvl-high">100%</span></span>
   </div>
 
   <!-- Result banner (shown after every confrontation resolves) -->
@@ -850,9 +970,11 @@
 
   <!-- Duel VS beat (shown for a moment once both moves are locked in) -->
   <div id="duel-reveal">
-    <div class="duel-card" id="duel-card-a"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div>
+    <!-- Each side: its duelist and, in a 2 vs 1, the helper below, each
+         card with its own move (see _renderDuelReveal). -->
+    <div class="duel-side"><div class="duel-card" id="duel-card-a"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div><div class="duel-card helper" id="duel-card-a2"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div></div>
     <div id="duel-vs">VS</div>
-    <div class="duel-card" id="duel-card-d"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div>
+    <div class="duel-side"><div class="duel-card" id="duel-card-d"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div><div class="duel-card helper" id="duel-card-d2"><div class="duel-team"></div><div class="duel-portrait"></div><div class="duel-who"></div><div class="duel-move"></div></div></div>
   </div>
 
   <!-- Confrontation choice panel -->
@@ -866,7 +988,10 @@
       <!-- One button per technique the player has in this category is
            injected here — see GameScene._updateConfrontUI. -->
       <div id="conf-tech-list" style="display:contents;"></div>
+      <div id="conf-pager" class="conf-pager"></div>
     </div>
+    <!-- 2 vs 1: your helping teammate's move (see _renderHelperRow). -->
+    <div id="conf-help-row"></div>
   </div>
 
   <!-- In-match button: formation + substitutions live in the same panel -->

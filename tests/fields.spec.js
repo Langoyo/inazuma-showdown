@@ -30,17 +30,18 @@ test.describe('fields', () => {
       const src = s.textures.get('px-field-raimon').getSourceImage();
       const g = src.getContext('2d');
       // The middle of the top goal's back bar (art px): white, drawn by the game.
-      const W = src.width, top = Math.round(170 / 2), gd = Math.round(90 / 2);
+      // (Past the 80 art px of surround on every side.)
+      const W = src.width, top = 80 + Math.round(170 / 2), gd = Math.round(55 / 2);
       const d = g.getImageData(Math.round(W / 2), top - gd, 1, 1).data;
       return { field: s.fieldId, key: img.texture.key, w: src.width, h: src.height, back: [d[0], d[1], d[2]], paW: s.PA_W, paH: s.PA_H, x: img.x, y: img.y };
     });
     expect(r.field).toBe('raimon');
     expect(r.key).toBe('px-field-raimon');
-    expect([r.w, r.h]).toEqual([480, 930]);
+    expect([r.w, r.h]).toEqual([640, 1090]);
     expect(Math.min(...r.back)).toBeGreaterThan(240);
     expect(r.paW).toBeCloseTo(960 * 0.589, 0);
     expect(r.paH).toBeCloseTo(1520 * 0.155, 0);
-    expect([r.x, r.y]).toEqual([0, -170]);
+    expect([r.x, r.y]).toEqual([-160, -330]);
   });
 
   test('a pitch drawn from the 2D maps is ready at once and keeps the game\'s own box', async ({ page }) => {
@@ -50,7 +51,7 @@ test.describe('fields', () => {
     await start(page);
     const r = await page.evaluate(() => {
       const s = window.__scene, src = s.textures.get('px-field-genesis').getSourceImage();
-      const d = src.getContext('2d').getImageData(20, 300, 1, 1).data;
+      const d = src.getContext('2d').getImageData(100, 460, 1, 1).data;
       return { ready: s.fieldReady, key: s.pitchImage.texture.key, px: [d[0], d[1], d[2]], paW: s.PA_W, paH: s.PA_H };
     });
     expect(r.ready).toBe(true);
