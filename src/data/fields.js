@@ -24,13 +24,14 @@ export const FIELDS = [
   { id: 'umbrella', name: 'Umbrella Junior High', theme: 'umbrella' },
   // From the DS game's own match stadiums: each pitch's quarter texture
   // (model/obj/mv_nsbtx) mirrored four ways onto our layout, the surround in
-  // its run-off colour. The game files carry no stadium names, so these
-  // describe the ground. Their painted penalty box is the one fouls go by.
+  // its run-off colour. Names from the game's own field table
+  // (logic/en/fieldinf.dat). Their painted penalty box is the one fouls go by.
   ...[
-    ['mv02', 'Green Ground', DS_BOX], ['mv06', 'Sand Ground', DS_BOX], ['mv08', 'Meadow', DS_BOX_S],
-    ['mv10', 'Striped Lawn', DS_BOX], ['mv11', 'Sand-Edged Lawn', DS_BOX], ['mv12', 'Teal Turf', DS_BOX],
-    ['mv14', 'Worn Dirt', DS_BOX_S], ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Floodlit Turf', DS_BOX],
-    ['mv85', 'Stone Ground', DS_BOX], ['mv89', 'Teal Arena', DS_BOX],
+    ['mv02', 'Raimon Pitch 2', DS_BOX], ['mv08', 'Wild Pitch', DS_BOX_S], ['mv09', 'Brainwashing Pitch', DS_BOX],
+    ['mv10', 'Otaku Pitch', DS_BOX], ['mv11', 'Shuriken Pitch', DS_BOX], ['mv12', 'Farm Pitch', DS_BOX],
+    ['mv13', 'Kirkwood Pitch', DS_BOX], ['mv14', 'Warehouse Pitch', DS_BOX_S], ['mv06', 'Friendly Ground', DS_BOX],
+    ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Flash Facility: Steel', DS_BOX],
+    ['mv85', 'Flash Facility: Wood', DS_BOX], ['mv89', 'Flash Facility: Rock', DS_BOX],
   ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, image: `/fields/ds_${mv}.png`, box })),
 ];
 

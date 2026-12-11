@@ -4,6 +4,16 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The DS stadiums' real names; Brainwashing and Kirkwood pitches
+- The game's field table (`data_iz/logic/en/fieldinf.dat`) names each
+  stadium beside its `mvNN` code. The DS fields now use those names:
+  - the teams' pitches: Raimon Pitch 2, Wild, Brainwashing, Otaku,
+    Shuriken, Farm, Kirkwood and Warehouse;
+  - Friendly Ground;
+  - the Basketball Court (a mini-battle ground);
+  - the Flash Training Facility's Steel, Wood and Rock pitches.
+- Brainwashing and Kirkwood are added; Meadow is now the Wild pitch.
+
 ## Eleven fields from the DS game's stadiums
 - **New fields** (`src/data/fields.js`, `public/fields/ds_*.png`): Green
   Ground, Sand Ground, Meadow, Striped Lawn, Sand-Edged Lawn, Teal Turf,
