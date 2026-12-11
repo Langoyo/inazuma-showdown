@@ -708,6 +708,7 @@ export default class GameScene extends Phaser.Scene {
       const panel=document.getElementById('confrontation-ui'), folded=panel.classList.toggle('collapsed');
       e.currentTarget.textContent=folded?'▴':'▾';
       e.currentTarget.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
+      document.body.classList.toggle('duel-open',!folded); this._layoutHud(); // the pad and Team come back at once
     });
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
@@ -5602,7 +5603,7 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); document.body.classList.toggle('duel-open',document.getElementById('confrontation-ui').style.display==='flex'); this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); { const dp=document.getElementById('confrontation-ui'); document.body.classList.toggle('duel-open',dp.style.display==='flex'&&!dp.classList.contains('collapsed')); } this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -6210,7 +6211,7 @@ export default class GameScene extends Phaser.Scene {
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
       const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,44)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
-      info.innerHTML=stats?`<div class="sheet-head">${portrait()}<div class="sheet-who"><b>${whoRp?.name||who?.name||''}</b><span class="sheet-pt">PT ${Math.round(who?.sp??0)}/${Math.round(who?.maxSP??0)}</span>${helpLine}</div>${matchup}</div>`:'';
+      info.innerHTML=stats?`<div class="sheet-head">${portrait()}<div class="sheet-who"><b>${whoRp?.name||who?.name||''}</b><span class="sheet-pt ${GameScene._hudLevel((who?.sp??0)/((who?.maxSP)||1))}">PT ${Math.round(who?.sp??0)}/${Math.round(who?.maxSP??0)}</span>${helpLine}</div>${matchup}</div>`:'';
     }
     // One button per technique this player has in the category — a player
     // with more than one of the same kind (see techniquesFor) can pick
@@ -6282,7 +6283,11 @@ export default class GameScene extends Phaser.Scene {
     const hint=$('setpiece-hint');
     if(shown(hint)){ const r=hint.getBoundingClientRect(); hint.style.bottom=`${above(r.left,r.right)}px`; }
     const panel=$('confrontation-ui');
-    if(shown(panel)){
+    // Folded, the drawer is only its title bar: the camera pad and Team come
+    // back (to scroll and draw), lifted just above it.
+    const folded=shown(panel)&&panel.classList.contains('collapsed');
+    for(const el of [$('scroll-controls'),$('sub-button')]) if(el) el.style.bottom=folded?`${panel.offsetHeight+GAP}px`:'';
+    if(shown(panel)&&!folded){
       const modes=W>=700?[[],['wide'],['wide','tight'],['tight']]:[[],['tight']];
       // A drawer along the bottom edge (the pad and Team step aside while it's up).
       const apply=m=>{ panel.classList.toggle('wide',m.includes('wide')); panel.classList.toggle('tight',m.includes('tight')); panel.style.bottom='0px'; return H-panel.offsetHeight; };

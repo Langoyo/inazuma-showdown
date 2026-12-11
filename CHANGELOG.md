@@ -4,6 +4,15 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## A folded duel drawer gives back the pad and Team; the drawer's PT is coloured
+- **Folding the drawer (▾)** brings the camera pad and Team back at once,
+  lifted just above the folded title bar, to scroll and draw. Unfolded,
+  they step aside again.
+- **The PT in the drawer** is green, orange or red by what's left, like the
+  corner chip.
+- Tests: `hud-layout.spec.js` (folding: both come back, nothing overlaps,
+  the PT colour).
+
 ## Both shooters' cards for a chained shot; small page buttons
 - **A chained shot shows two cards** in the VS screen (against a block or
   the keeper): whoever struck it and whoever chained it, each with their own

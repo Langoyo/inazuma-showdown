@@ -65,6 +65,32 @@ for (const [w, h] of sizes) {
   });
 }
 
+test.describe('folding the duel drawer', () => {
+  test.use({ viewport: { width: 412, height: 915 } });
+  test('brings the camera pad and Team back, above the folded drawer, nothing overlapping; the PT is coloured by level', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    await page.evaluate(() => {
+      const s = window.__scene, st = s._statsFor('A', s.activeIdA);
+      st.sp = st.maxSP * 0.2; s.possRole = 'A';
+      s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[5].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
+    });
+    await page.waitForTimeout(400);
+    await expect(page.locator('.sheet-pt')).toHaveClass(/lvl-low/);
+    await expect(page.locator('#sub-button')).toBeHidden();
+    await page.click('#conf-collapse');
+    await page.waitForTimeout(300);
+    await expect(page.locator('#sub-button')).toBeVisible();
+    const r = await overlaps(page);
+    expect(r.shown).toEqual(expect.arrayContaining(['confrontation-ui', 'sub-button']));
+    expect(r.bad).toEqual([]);
+    // Unfolded again: they step aside.
+    await page.click('#conf-collapse');
+    await page.waitForTimeout(300);
+    await expect(page.locator('#sub-button')).toBeHidden();
+  });
+});
+
 test.describe('duel choices', () => {
   test('come as a 2x2 grid of equal boxes, normal action first, with pages beyond four', async ({ page }) => {
     await waitForRosterLoaded(page);
