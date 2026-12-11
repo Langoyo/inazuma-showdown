@@ -33,6 +33,29 @@ export const FIELDS = [
     ['mv60', 'Basketball Court', DS_BOX_S], ['mv81', 'Flash Facility: Steel', DS_BOX],
     ['mv85', 'Flash Facility: Wood', DS_BOX], ['mv89', 'Flash Facility: Rock', DS_BOX],
   ].map(([mv, name, box]) => ({ id: `ds-${mv}`, name, image: `/fields/ds_${mv}.png`, box })),
+  // The same from Inazuma Eleven 2's stadiums (its field table only has
+  // Japanese names, so these are English renderings of them).
+  ...[
+    ['mv15', 'New Raimon Pitch', DS_BOX],
+    ['mv16', 'Umbrella Pitch', DS_BOX],
+    ['mv17', 'Deer Park Pitch', DS_BOX],
+    ['mv18', 'Alpine Pitch', DS_BOX],
+    ['mv19', 'Cloister Divinity Pitch', DS_BOX],
+    ['mv20', 'Royal Redux Pitch', DS_BOX],
+    ['mv22', 'Fauxshore Pitch', DS_BOX],
+    ['mv23', 'Mary Times Pitch', DS_BOX],
+    ['mv25', 'TV Tower Rooftop', DS_BOX],
+    ['mv26', 'Alius Stone Chamber', DS_BOX],
+    ['mv27', 'Star Apostle Pitch', DS_BOX],
+    ['mv28', 'Amusement Park Pitch', DS_BOX],
+    ['mv70', 'Forest Clearing', DS_BOX],
+    ['mv43', 'Training Hall: Horse 1', DS_BOX],
+    ['mv44', 'Training Hall: Pumpkin 1', DS_BOX],
+    ['mv45', 'Training Hall: Tea 1', DS_BOX],
+    ['mv46', 'Training Hall: Horse 2', DS_BOX],
+    ['mv47', 'Training Hall: Pumpkin 2', DS_BOX],
+    ['mv48', 'Training Hall: Tea 2', DS_BOX],
+  ].map(([mv, name, box]) => ({ id: `ds2-${mv}`, name, image: `/fields/ds2_${mv}.png`, box })),
 ];
 
 export const DEFAULT_FIELD = 'classic';

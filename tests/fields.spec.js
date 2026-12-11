@@ -16,7 +16,9 @@ test.describe('fields', () => {
     await waitForRosterLoaded(page);
     const opts = await page.locator('#field-select option').evaluateAll((os) => os.map((o) => o.value));
     expect(opts).toEqual(['classic', 'raimon', 'royal', 'zeus', 'shopping', 'genesis', 'fuji', 'umbrella',
-      ...['mv02', 'mv08', 'mv09', 'mv10', 'mv11', 'mv12', 'mv13', 'mv14', 'mv06', 'mv60', 'mv81', 'mv85', 'mv89'].map((m) => `ds-${m}`)]);
+      ...['mv02', 'mv08', 'mv09', 'mv10', 'mv11', 'mv12', 'mv13', 'mv14', 'mv06', 'mv60', 'mv81', 'mv85', 'mv89'].map((m) => `ds-${m}`),
+      ...['mv15', 'mv16', 'mv17', 'mv18', 'mv19', 'mv20', 'mv22', 'mv23', 'mv25', 'mv26', 'mv27', 'mv28', 'mv70',
+        'mv43', 'mv44', 'mv45', 'mv46', 'mv47', 'mv48'].map((m) => `ds2-${m}`)]);
     await expect(page.locator('#field-select')).toHaveValue('classic');
   });
 

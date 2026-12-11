@@ -5,6 +5,7 @@ this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
 ## Every DS emblem in the emblem picker
+- 19 more stadiums from Inazuma Eleven 2 in the field picker (New Raimon, Alpine, Fauxshore, Mary Times, the Alius stone chamber, the training halls…), named in English from the game's Japanese field table.
 - The emblem picker also offers the DS game's other emblems, those of
   teams we don't have ("DS emblem #NNN", after the teams' ones): 99 distinct
   images out of `po_e`'s 131 (`public/emblems/ds/all/`,
