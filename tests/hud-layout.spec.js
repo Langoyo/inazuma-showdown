@@ -118,7 +118,7 @@ test.describe('dragging the duel drawer', () => {
   });
 });
 
-test('a technique press over the Team button never opens the team panel, even when the duel ends at once', async ({ page }) => {
+test('Team is blocked for a couple of seconds after a duel, so a technique press over it never opens the team panel', async ({ page }) => {
   await page.setViewportSize({ width: 412, height: 915 });
   await waitForRosterLoaded(page);
   await startMatch(page);
@@ -138,9 +138,14 @@ test('a technique press over the Team button never opens the team panel, even wh
   await page.mouse.move(team.x + team.width / 2, team.y + team.height / 2); await page.mouse.up();
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => getComputedStyle(document.getElementById('sub-panel')).display)).toBe('none');
-  // A real press on Team still opens it.
+  // Blocked for a couple of seconds after the drawer goes…
   await page.evaluate(() => { window.__scene.confrontation = null; });
   await page.waitForTimeout(200);
+  await expect(page.locator('#sub-button')).toBeDisabled();
+  await page.locator('#sub-button').click({ force: true });
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('sub-panel')).display)).toBe('none');
+  // …then a press opens it as usual.
+  await expect(page.locator('#sub-button')).toBeEnabled({ timeout: 3000 });
   await page.click('#sub-button');
   await expect(page.locator('#sub-panel')).toBeVisible();
 });

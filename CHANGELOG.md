@@ -7,7 +7,8 @@ and how to run it, see [`README.md`](./README.md).
 ## Fix: a technique press no longer opens the team panel
 - Picking a technique could end the duel on the spot: the drawer went, Team
   came back under the finger, and the release landed on it as a click. Team
-  now opens only for a press that started on it (or the keyboard).
+  is now blocked (greyed) for 2 seconds after a duel's drawer goes
+  (`TEAM_BLOCK_MS`).
 - Tests: `hud-layout.spec.js`.
 
 ## Opaque duel cards

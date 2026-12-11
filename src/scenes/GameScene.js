@@ -133,6 +133,7 @@ const STUN_MS           = 2500;  // how long the loser is frozen after a duel
 // move too (the AI by its level); one not picked in time is a normal action.
 const DUEL_HELP_RADIUS  = 65;
 const CHOICES_PER_PAGE  = 4;
+const TEAM_BLOCK_MS     = 2000; // Team can't be pressed for this long after a duel's drawer goes
 const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
 const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
 const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
@@ -755,12 +756,10 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('fulltime-menu-btn').addEventListener('click',()=>this._returnToMenu());
     document.getElementById('fulltime-rematch-btn').addEventListener('click',()=>this._rematch());
     document.getElementById('fulltime-continue-btn').addEventListener('click',()=>this._returnToMenu({kind:this._continueKind||'tournament'}));
-    // Team opens only for a press that started on it. Picking a technique
-    // can end the duel on the spot: the drawer goes, Team comes back under
-    // the finger, and the release used to land on it as a click.
-    { const team=document.getElementById('sub-button'); let pressed=false;
-      team.addEventListener('pointerdown',()=>{ pressed=true; });
-      team.addEventListener('click',(e)=>{ const ok=pressed||e.detail===0; pressed=false; if(ok) this._openSubPanel(); }); }
+    // Team is blocked for a moment after a duel's drawer goes (see
+    // TEAM_BLOCK_MS): picking a technique can end the duel on the spot, Team
+    // comes back under the finger, and the release used to open it.
+    document.getElementById('sub-button').addEventListener('click',()=>{ if(!this._teamBlocked()) this._openSubPanel(); });
     document.getElementById('sub-cancel-btn').addEventListener('click',()=>this._closeSubPanel());
     document.querySelectorAll('#sub-panel-side-tabs .sub-panel-side-tab').forEach(btn=>btn.addEventListener('click',()=>this._setSubPanelSide(btn.dataset.side)));
 
@@ -5627,7 +5626,9 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); { const dp=document.getElementById('confrontation-ui'); document.body.classList.toggle('duel-open',dp.style.display==='flex'&&!dp.classList.contains('collapsed')); } this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); { const dp=document.getElementById('confrontation-ui'), up=dp.style.display==='flex'; document.body.classList.toggle('duel-open',up&&!dp.classList.contains('collapsed'));
+        if(this._drawerWasUp&&!up) this._teamBlockedUntil=performance.now()+TEAM_BLOCK_MS; this._drawerWasUp=up;
+        const tb=document.getElementById('sub-button'), blocked=this._teamBlocked(); if(tb.disabled!==blocked) tb.disabled=blocked; } this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -6326,6 +6327,8 @@ export default class GameScene extends Phaser.Scene {
       if(!ok){ let best=modes[0],bestTop=-Infinity; for(const m of modes){ const t=apply(m); if(t>bestTop){ bestTop=t; best=m; } } apply(best); }
     }
   }
+  /** Team stays blocked for TEAM_BLOCK_MS after a duel's drawer goes. */
+  _teamBlocked(){ return performance.now()<(this._teamBlockedUntil||0); }
   /** Folds the duel drawer down to its title bar (the camera pad and Team
    *  come back, to scroll and draw) or opens it again. */
   _setDuelFolded(folded){
