@@ -774,7 +774,7 @@ export function makeRepaintedField(scene, key, image, L, box, court, opts = {}) 
     const k2 = Math.min(1, edge / 3);
     rcells.push(cAvg.map((v, ch) => v * k2 + apronRGB[ch] * (1 - k2)));
   }
-  const runoffDetail = !court && !!opts.runoff;
+  
   const rsorted = [...rcells].sort((a, b) => lum(a) - lum(b));
   let rpal = [0, 1, 2, 3].map((k) => rsorted[Math.floor((k + 0.5) * rsorted.length / 4)]);
   for (let it = 0; it < 8; it++) {
@@ -805,8 +805,42 @@ export function makeRepaintedField(scene, key, image, L, box, court, opts = {}) 
         ctx.putImageData(img, M, M + oy);
       };
       paint(FH, CELL, cellAt, pal, top);
-      if (runoffDetail) [0, top + FH].forEach((oy, end) => paint(top, RC,
-        (i, j) => rcells[end * RW * RH + Math.max(0, Math.min(RH - 1, j)) * RW + Math.max(0, Math.min(RW - 1, i))], rpal, oy));
+      // What a stadium has behind its goals, drawn in our own style with
+      // colours taken from its texture (darkest → lightest of `rpal`).
+      const hexP = rpal.map(hex);
+      const ends = [[top - 1, -1], [top + FH, 1]]; // the row next to the goal line, and which way is away
+      const gw = Math.round(L.goalHalfWidth * 2 / A) + 12, gx0 = Math.round(W / 2 - gw / 2);
+      if (opts.runoff === 'flowers') for (const [edge, dir] of ends) {
+        // Each side of the goal: a trimmed hedge, then a bed of orange
+        // flowers in rows.
+        const y = (dy, h) => (dir < 0 ? edge - dy - h + 1 : edge + dy);
+        for (const [x0, x1] of [[4, gx0 - 6], [gx0 + gw + 6, W - 4]]) {
+          fill('#2f6a24', x0, y(6, 9), x1 - x0, 9);
+          fill('#4f9a38', x0, y(6, 9), x1 - x0, 3);
+          for (let x = x0 + 2; x < x1 - 2; x += 6) fill('#6fba48', x, y(7, 1), 3, 1);
+          fill('#5a3a20', x0, y(18, 20), x1 - x0, 20);
+          fill('#3a2414', x0, y(18, 20) + (dir < 0 ? 0 : 19), x1 - x0, 1);
+          for (let r = 0; r < 3; r++) for (let x = x0 + 3 + (r % 2) * 4; x < x1 - 5; x += 8) {
+            const fy = y(20 + r * 6, 4);
+            fill('#2f6a24', x + 1, fy + 4, 2, 1);
+            fill('#f08850', x, fy, 4, 4); fill('#ffb070', x, fy, 2, 2); fill('#ffe070', x + 1, fy + 1, 2, 2);
+          }
+        }
+      }
+      if (opts.runoff === 'stones') for (const [edge, dir] of ends) {
+        // Rocks of a few sizes scattered behind each goal (none in the net).
+        const rock = (x, yy, w2, h2) => {
+          fill('rgba(0,0,0,0.22)', x + 1, yy + 2, w2, h2);
+          fill('#7d6e4c', x, yy, w2, h2); fill('#a8986e', x + 1, yy, w2 - 2, Math.max(1, h2 >> 2)); fill('#5f5238', x, yy + h2 - 1, w2, 1);
+        };
+        for (let i = 0; i < 14; i++) {
+          const big = rnd() < 0.35, w2 = big ? 9 : 5, h2 = big ? 6 : 4;
+          const x = 6 + Math.floor(rnd() * (W - 20)), dy = 6 + Math.floor(rnd() * (top - 18));
+          if (x + w2 > gx0 - 4 && x < gx0 + gw + 4) continue;
+          rock(x, dir < 0 ? edge - dy - h2 : edge + dy, w2, h2);
+        }
+        for (const bx of [10, W - 26]) rock(bx, dir < 0 ? edge - 34 : edge + 22, 16, 11);
+      }
       // Pixel static on everything off the field: the surround and the
       // run-off.
       const TOT = W + 2 * M, sp = (x0, y0, ww, hh) => {
