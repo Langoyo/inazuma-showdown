@@ -4,6 +4,10 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Opaque duel cards
+- The VS screen's cards are fully opaque again (the rest of the HUD stays
+  see-through).
+
 ## Drag the duel drawer to fold it
 - **Dragging the drawer's top edge** (the handle and the title, the top
   44 px) down by 30 px or more folds it, as ▾ does; dragging the folded bar
