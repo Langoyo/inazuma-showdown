@@ -4,6 +4,15 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Both shooters' cards for a chained shot; small page buttons
+- **A chained shot shows two cards** in the VS screen (against a block or
+  the keeper): whoever struck it and whoever chained it, each with their own
+  move (`shotSeq.players`). The result banner still names both moves.
+- **The ◂ ▸ page buttons under the choice grids are small** (20 px tall);
+  they used to pick up the technique boxes' size.
+- Tests: `duel-help.spec.js` (the two shot cards), `shooting.spec.js` (one
+  card per shooter) and `hud-layout.spec.js` (page button size).
+
 ## A duel drawer; PT and stamina in a small top-left chip
 - **PT and stamina** are a small chip in the top-left corner: two lines,
   numbers only (no bars), still green/orange/red by what's left. On a screen

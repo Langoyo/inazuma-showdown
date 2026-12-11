@@ -229,7 +229,7 @@ test.describe('chain shots', () => {
       const third = { type: s.confrontation.type, locked: s.confrontation.attackerLocked, kicker: s.shotSeq.kickerId === mate.id, power: s.shotSeq.power };
       s.confrontation.defenderChoice = 'normal';
       s._prepareConfrontReveal(now);
-      return { first, second, third, expectStrike, expectChain, move: s.confrontation.reveal.a.move };
+      return { first, second, third, expectStrike, expectChain, move: s.confrontation.reveal.a.move, move2: s.confrontation.reveal.a2?.move, outcome: s.confrontation.pending.aTN };
     });
     expect(r.first).toEqual({ type: 'strike', solo: true, who: true });
     expect(r.second.type).toBe('chain');
@@ -239,7 +239,11 @@ test.describe('chain shots', () => {
     expect(r.third.locked).toBe(true);
     expect(r.third.kicker).toBe(true);
     expect(r.third.power).toBeCloseTo(r.expectStrike + r.expectChain, 6);
-    expect(r.move).toBe('Strike Tech + Chain Tech');
+    // One VS card each: the striker's move and the chainer's; the banner
+    // names both.
+    expect(r.move).toBe('Strike Tech');
+    expect(r.move2).toBe('Chain Tech');
+    expect(r.outcome).toBe('Strike Tech + Chain Tech');
   });
 
   test('"Let it run" adds nothing, a teammate without the PT is skipped, and only one teammate chains', async ({ page }) => {

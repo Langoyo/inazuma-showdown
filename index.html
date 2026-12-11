@@ -877,6 +877,11 @@
     }
     #confrontation-ui.wide #confrontation-player-info, #confrontation-ui.wide #confrontation-timer-wrap { width: 100%; }
     #confrontation-ui.wide #confrontation-buttons, #confrontation-ui.wide #conf-help-row { grid-area: buttons; width: 100%; border-left: 0; padding: 0; }
+    /* Small page buttons under the choice grids. */
+    #confrontation-buttons .conf-pager .conf-btn.nes-btn, #conf-help-row .conf-pager .conf-btn.nes-btn {
+      width: auto; height: 20px; min-height: 0; padding: 0 10px; font-size: 10px; line-height: 1;
+    }
+    .conf-pager { gap: 8px; font-size: 10px; }
   </style>
 </head>
 <body>

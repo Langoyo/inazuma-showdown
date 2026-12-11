@@ -4838,6 +4838,8 @@ export default class GameScene extends Phaser.Scene {
       seq.power=this._kickPower(c.attackerRole,c.attackerId,tech);
       seq.names.push(tech?tech.name:'Normal');
       seq.el=this._moveElement(st,tech);
+      // Who put their foot through it, for the VS cards (a chain adds one).
+      seq.players=[{id:c.attackerId,name,move:tech?tech.name:'Normal',element:this._moveElement(st,tech)}];
       // The keeper still has to pick blind, so the technique isn't named
       // (or flashed) until the VS card.
       title=['{name} shoots!',{name}]; fxTech=null;
@@ -4846,6 +4848,7 @@ export default class GameScene extends Phaser.Scene {
       seq.power+=this._kickPower(c.attackerRole,c.attackerId,tech);
       seq.names.push(tech.name);
       seq.el=this._moveElement(st,tech); // the shot takes its latest technique's element
+      (seq.players||(seq.players=[])).push({id:c.attackerId,name,move:tech.name,element:this._moveElement(st,tech)});
       seq.kickerId=c.attackerId;
       if(e){ const p=this._posOf(e); seq.from={x:p.x,y:p.y}; }
       title=['{name} chains it with {tech}!',{name,tech:tech.name}];
@@ -5029,15 +5032,18 @@ export default class GameScene extends Phaser.Scene {
       d: dTech&&eDef ? {x:eDef.body.position.x,y:eDef.body.position.y,color:c.defenderRole==='A'?this.teamColorA:this.teamColorB,name:dTN,el:dEl,power:dTech.power} : null
     };
     c.pending={aWins,aTN,dTN,fx,aName:as.name,dName:ds.name};
+    // A chained shot: the first card is whoever struck it, with their own move.
+    const firstKick=seq?.players?.length>1?seq.players[0]:null;
     c.reveal={
       until:now+DUEL_REVEAL_MS, litAt:now+DUEL_REVEAL_LIT_MS, type:c.type,
       // ids ride along so _renderDuelReveal can show each side's portrait —
       // this object goes over the wire as-is (see sendState), so a real
       // opponent sees the same card either way.
-      a:{id:c.attackerId,name:as.name,move:aOwnTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
+      a:{id:firstKick?firstKick.id:c.attackerId,name:firstKick?firstKick.name:as.name,move:firstKick?firstKick.move:aOwnTN,winner:aWins,element:aEl,edge:elEdge>0,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)},
       d:{id:c.defenderId,name:ds.name,move:dOwnTN,winner:!aWins,element:dEl,edge:elEdge<0,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)},
       // 2 vs 1: the helpers' own cards, each with the move they played.
-      a2:aHelp?{id:aHelp.id,name:aHelp.name,move:aHelp.move||'Normal',winner:aWins,element:aHelp.element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}:null,
+      a2:(seq?.players?.length>1)?{id:seq.players[1].id,name:seq.players[1].name,move:seq.players[1].move,winner:aWins,element:seq.players[1].element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}
+        :aHelp?{id:aHelp.id,name:aHelp.name,move:aHelp.move||'Normal',winner:aWins,element:aHelp.element,edge:false,color:this._css3(c.attackerRole==='A'?this.teamColorA:this.teamColorB)}:null,
       d2:dHelp?{id:dHelp.id,name:dHelp.name,move:dHelp.move||'Normal',winner:!aWins,element:dHelp.element,edge:false,color:this._css3(c.defenderRole==='A'?this.teamColorA:this.teamColorB)}:null
     };
   }

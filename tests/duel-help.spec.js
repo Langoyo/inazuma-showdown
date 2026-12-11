@@ -132,3 +132,27 @@ test('the VS screen shows every player in the duel, each card with its own move,
     expect(c.inside).toBe(true);
   }
 });
+
+test('a chained shot shows both shooters in the VS screen, each with their own move', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await startMatch(page);
+  await page.evaluate(() => {
+    const s = window.__scene, k1 = s.teamA.find((e) => e.slot === 9), k2 = s.teamA.find((e) => e.slot === 10);
+    const n1 = s._statsFor('A', k1.id).name, n2 = s._statsFor('A', k2.id).name;
+    s.shotSeq = { aRole: 'A', dRole: 'B', stages: [], idx: 0, power: 100, names: ['Normal', 'Big Kick'], kickerId: k2.id, shooterId: k1.id,
+      players: [{ id: k1.id, name: n1, move: 'Normal', element: null }, { id: k2.id, name: n2, move: 'Big Kick', element: 'Fire' }] };
+    s.confrontation = { type: 'shot', attackerRole: 'A', defenderRole: 'B', attackerId: k2.id, defenderId: s.gkIdB, deadline: s.time.now + 60000, attackerChoice: 'normal', defenderChoice: 'normal', attackerLocked: true, keeperReach: 1 };
+    s._prepareConfrontReveal(s.time.now);
+    window.__names = [n1, n2];
+  });
+  await page.waitForTimeout(300);
+  const r = await page.evaluate(() => ['a', 'a2'].map((k) => {
+    const el = document.getElementById(`duel-card-${k}`);
+    return { shown: getComputedStyle(el).display !== 'none', who: el.querySelector('.duel-who').textContent, move: el.querySelector('.duel-move').textContent };
+  }));
+  const names = await page.evaluate(() => window.__names);
+  expect(r[0].shown && r[1].shown).toBe(true);
+  expect(r[0].who).toContain(names[0]);
+  expect(r[1].who).toContain(names[1]);
+  expect(r[1].move).toBe('Big Kick');
+});

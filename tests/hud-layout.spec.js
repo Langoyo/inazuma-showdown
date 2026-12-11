@@ -89,6 +89,9 @@ test.describe('duel choices', () => {
     expect(new Set(p1.map((b) => b.x)).size).toBe(2); // two columns
     expect(new Set(p1.map((b) => b.y)).size).toBe(2); // two rows
     await expect(page.locator('#conf-pager')).toContainText('1/2');
+    // The page buttons are small, not technique-sized.
+    const pg = await page.locator('#conf-pager [data-page="1"]').boundingBox();
+    expect(pg.height).toBeLessThanOrEqual(24);
     await page.locator('#conf-pager [data-page="1"]').click();
     await page.waitForTimeout(100);
     const p2 = await boxes();
