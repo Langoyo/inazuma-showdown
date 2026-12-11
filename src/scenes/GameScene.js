@@ -755,7 +755,12 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('fulltime-menu-btn').addEventListener('click',()=>this._returnToMenu());
     document.getElementById('fulltime-rematch-btn').addEventListener('click',()=>this._rematch());
     document.getElementById('fulltime-continue-btn').addEventListener('click',()=>this._returnToMenu({kind:this._continueKind||'tournament'}));
-    document.getElementById('sub-button').addEventListener('click',()=>this._openSubPanel());
+    // Team opens only for a press that started on it. Picking a technique
+    // can end the duel on the spot: the drawer goes, Team comes back under
+    // the finger, and the release used to land on it as a click.
+    { const team=document.getElementById('sub-button'); let pressed=false;
+      team.addEventListener('pointerdown',()=>{ pressed=true; });
+      team.addEventListener('click',(e)=>{ const ok=pressed||e.detail===0; pressed=false; if(ok) this._openSubPanel(); }); }
     document.getElementById('sub-cancel-btn').addEventListener('click',()=>this._closeSubPanel());
     document.querySelectorAll('#sub-panel-side-tabs .sub-panel-side-tab').forEach(btn=>btn.addEventListener('click',()=>this._setSubPanelSide(btn.dataset.side)));
 

@@ -4,6 +4,12 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Fix: a technique press no longer opens the team panel
+- Picking a technique could end the duel on the spot: the drawer went, Team
+  came back under the finger, and the release landed on it as a click. Team
+  now opens only for a press that started on it (or the keyboard).
+- Tests: `hud-layout.spec.js`.
+
 ## Opaque duel cards
 - The VS screen's cards are fully opaque again (the rest of the HUD stays
   see-through).

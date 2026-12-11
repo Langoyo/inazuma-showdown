@@ -118,6 +118,33 @@ test.describe('dragging the duel drawer', () => {
   });
 });
 
+test('a technique press over the Team button never opens the team panel, even when the duel ends at once', async ({ page }) => {
+  await page.setViewportSize({ width: 412, height: 915 });
+  await waitForRosterLoaded(page);
+  await startMatch(page);
+  // Team comes back under the finger the moment the choice is made.
+  const team = await page.locator('#sub-button').boundingBox();
+  await page.evaluate(() => {
+    const s = window.__scene; s.possRole = 'A';
+    s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[5].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
+  });
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.getElementById('conf-normal').addEventListener('pointerdown', () => {
+    document.getElementById('confrontation-ui').style.display = 'none'; document.body.classList.remove('duel-open');
+  }, { once: true }));
+  const b = await page.locator('#conf-normal').boundingBox();
+  // Press on the technique, release over where Team is.
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(team.x + team.width / 2, team.y + team.height / 2); await page.mouse.up();
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => getComputedStyle(document.getElementById('sub-panel')).display)).toBe('none');
+  // A real press on Team still opens it.
+  await page.evaluate(() => { window.__scene.confrontation = null; });
+  await page.waitForTimeout(200);
+  await page.click('#sub-button');
+  await expect(page.locator('#sub-panel')).toBeVisible();
+});
+
 test.describe('duel choices', () => {
   test('come as a 2x2 grid of equal boxes, normal action first, with pages beyond four', async ({ page }) => {
     await waitForRosterLoaded(page);
