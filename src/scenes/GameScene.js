@@ -1099,7 +1099,7 @@ export default class GameScene extends Phaser.Scene {
     this.PA_W=f.box?this.FIELD_W*f.box.w:L.paW; this.PA_H=f.box?this.FIELD_H*f.box.h:L.paH;
     const key=`px-field-${f.id}`;
     if(f.theme){ this.pitchImage.setTexture(f.theme==='classic'?TEX.pitch:makeThemedPitch(this,key,f.theme,L)); this.fieldReady=true; return; }
-    const show=()=>{ if(this.fieldId!==f.id) return; const src=this.textures.get(`${key}-src`).getSourceImage(); if(f.repaint) makeRepaintedField(this,key,src,L,f.box,f.court); else makeFieldTexture(this,key,src,L); this.pitchImage.setTexture(key); this.fieldReady=true; };
+    const show=()=>{ if(this.fieldId!==f.id) return; const src=this.textures.get(`${key}-src`).getSourceImage(); if(f.repaint) makeRepaintedField(this,key,src,L,f.box,f.court,{runoff:f.runoff}); else makeFieldTexture(this,key,src,L); this.pitchImage.setTexture(key); this.fieldReady=true; };
     this.fieldReady=false;
     if(this.textures.exists(`${key}-src`)){ show(); return; }
     this.load.image(`${key}-src`,f.image);

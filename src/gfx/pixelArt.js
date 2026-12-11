@@ -705,7 +705,7 @@ const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
  *  so glows, stripes and patches survive but pixels are crisp. Then our own
  *  markings (in the field's line colour, with its penalty `box`) and goals
  *  go on top, and the run-off and surround are one flat colour. */
-export function makeRepaintedField(scene, key, image, L, box, court) {
+export function makeRepaintedField(scene, key, image, L, box, court, opts = {}) {
   if (scene.textures.exists(key)) return key;
   const A = ART_SCALE;
   const W = Math.round(L.fieldW / A), top = Math.round(L.runoff / A), FH = Math.round(L.fieldH / A);
@@ -756,28 +756,64 @@ export function makeRepaintedField(scene, key, image, L, box, court) {
   // The run-off's colour, for it and everything past it.
   const out = [];
   for (let y = M + 4; y < M + top - 4; y += 3) for (let x = M; x < M + W; x += 3) out.push(at(x, y));
-  const apron = hex(avg(out));
+  const apronRGB = avg(out), apron = hex(apronRGB);
+  // Detail behind the goals (flower beds, stones…): the run-off bands cut
+  // into 6-art-px cells. For a field marked `runoff`, they're repainted the same way
+  // as the field (their own 4-colour palette, dithered); if not, the run-off
+  // is the flat apron colour. Either way everything off the field then gets
+  // a pixel static so it isn't dead flat.
+  const RC = 6, RW = Math.ceil(W / RC), RH = Math.ceil(top / RC), rcells = [];
+  for (const y0 of [0, top + FH]) for (let j = 0; j < RH; j++) for (let i = 0; i < RW; i++) {
+    const ps = [];
+    for (let y = j * RC; y < Math.min(top, (j + 1) * RC); y++) for (let x = i * RC; x < Math.min(W, (i + 1) * RC); x++) ps.push(at(M + x, M + y0 + y));
+    // The darker part, so the goal line's halo doesn't show.
+    const byL = ps.map((p) => [lum(p), p]).sort((a, b) => a[0] - b[0]);
+    const cAvg = avg(byL.slice(0, Math.max(1, (byL.length * 5) >> 3)).map((e) => e[1]));
+    // Fade into the flat surround toward the strip's sides and outer edge.
+    const outer = y0 === 0 ? j : RH - 1 - j, edge = Math.min(i, RW - 1 - i, outer);
+    const k2 = Math.min(1, edge / 3);
+    rcells.push(cAvg.map((v, ch) => v * k2 + apronRGB[ch] * (1 - k2)));
+  }
+  const runoffDetail = !court && !!opts.runoff;
+  const rsorted = [...rcells].sort((a, b) => lum(a) - lum(b));
+  let rpal = [0, 1, 2, 3].map((k) => rsorted[Math.floor((k + 0.5) * rsorted.length / 4)]);
+  for (let it = 0; it < 8; it++) {
+    const groups = rpal.map(() => []);
+    for (const p of rcells) { let b = 0, bd = 1e9; rpal.forEach((q, k) => { const d = (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2; if (d < bd) { bd = d; b = k; } }); groups[b].push(p); }
+    rpal = rpal.map((q, k) => (groups[k].length ? avg(groups[k]) : q));
+  }
+  rpal.sort((a, b) => lum(a) - lum(b));
   const line = lines.length > 50 ? hex(avg(lines).map((v) => v * 0.6 + 255 * 0.4)) : '#f2f2f2';
   const cellAt = (i, j) => cells[Math.max(0, Math.min(CH - 1, j)) * CW + Math.max(0, Math.min(CW - 1, i))];
   const theme = {
     field: [hex(pal[1]), hex(pal[1])], apron: [apron, apron], line, speckle: 0, court,
     extra({ ctx, W: w, fill, rnd }) {
-      const img = ctx.createImageData(w, FH), d = img.data;
-      for (let y = 0; y < FH; y++) for (let x = 0; x < w; x++) {
-        // Bilinear colour from the cells, then dithered between its two
-        // nearest palette colours.
-        const fx = x / CELL - 0.5, fy = y / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
-        const a = cellAt(i, j), b = cellAt(i + 1, j), e = cellAt(i, j + 1), f = cellAt(i + 1, j + 1);
-        const p = [0, 1, 2].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (e[k] * (1 - u) + f[k] * u) * v);
-        // Where its brightness sits on the palette's (dark → light) ramp,
-        // dithered between the two neighbours: continuous, so no jumps.
-        const l = lum(p);
-        let k = 0; while (k < 2 && l > palL[k + 1]) k++;
-        const t = Math.max(0, Math.min(1, (l - palL[k]) / Math.max(1e-6, palL[k + 1] - palL[k])));
-        const q = pal[t * 16 > BAYER4[(y & 3) * 4 + (x & 3)] + 0.5 ? k + 1 : k];
-        const o = (y * w + x) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
-      }
-      ctx.putImageData(img, M, M + top);
+      // Bilinear colour from a cell grid, placed by brightness on a palette's
+      // dark → light ramp and dithered between the two neighbours there:
+      // continuous, so no jumps.
+      const paint = (h, size, at2, pl, oy) => {
+        const plL = pl.map(lum), img = ctx.createImageData(w, h), d = img.data;
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+          const fx = x / size - 0.5, fy = y / size - 0.5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
+          const a = at2(i, j), b = at2(i + 1, j), e = at2(i, j + 1), f = at2(i + 1, j + 1);
+          const l = lum([0, 1, 2].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (e[k] * (1 - u) + f[k] * u) * v));
+          let k = 0; while (k < 2 && l > plL[k + 1]) k++;
+          const t = Math.max(0, Math.min(1, (l - plL[k]) / Math.max(1e-6, plL[k + 1] - plL[k])));
+          const q = pl[t * 16 > BAYER4[(y & 3) * 4 + (x & 3)] + 0.5 ? k + 1 : k];
+          const o = (y * w + x) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
+        }
+        ctx.putImageData(img, M, M + oy);
+      };
+      paint(FH, CELL, cellAt, pal, top);
+      if (runoffDetail) [0, top + FH].forEach((oy, end) => paint(top, RC,
+        (i, j) => rcells[end * RW * RH + Math.max(0, Math.min(RH - 1, j)) * RW + Math.max(0, Math.min(RW - 1, i))], rpal, oy));
+      // Pixel static on everything off the field: the surround and the
+      // run-off.
+      const TOT = W + 2 * M, sp = (x0, y0, ww, hh) => {
+        for (let i = 0; i < ww * hh * 0.05; i++) fill(rnd() < 0.5 ? 'rgba(255,255,255,0.09)' : 'rgba(0,0,0,0.09)', x0 + Math.floor(rnd() * ww), y0 + Math.floor(rnd() * hh));
+      };
+      sp(-M, -M, TOT, M + top); sp(-M, top + FH, TOT, top + M);
+      sp(-M, top, M, FH); sp(W, top, M, FH);
       // A plain ground (little change across it) gets the classic pitch's
       // detail: mown stripes every 40 art px and a light speckle, on the
       // field only so the outside stays flat.
