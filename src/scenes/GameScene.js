@@ -133,6 +133,7 @@ const STUN_MS           = 2500;  // how long the loser is frozen after a duel
 // move too (the AI by its level); one not picked in time is a normal action.
 const DUEL_HELP_RADIUS  = 65;
 const CHOICES_PER_PAGE  = 4;
+const PROFILE_PAGE_SIZE = 5;   // saved squads per page in the profile
 const TEAM_BLOCK_MS     = 2000; // Team can't be pressed for this long after a duel's drawer goes
 const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
 const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
@@ -1874,7 +1875,10 @@ export default class GameScene extends Phaser.Scene {
       b.type='button'; b.className=`nes-btn ${cls}`.trim(); b.textContent=label; b.title=title;
       b.addEventListener('click',onClick); return b;
     };
-    squads.forEach(s=>{
+    // A page of PROFILE_PAGE_SIZE at a time, ◂ n/N ▸ underneath.
+    const pages=Math.max(1,Math.ceil(squads.length/PROFILE_PAGE_SIZE));
+    this._profilePage=Phaser.Math.Clamp(this._profilePage||0,0,pages-1);
+    squads.slice(this._profilePage*PROFILE_PAGE_SIZE,(this._profilePage+1)*PROFILE_PAGE_SIZE).forEach(s=>{
       const row=document.createElement('div');
       row.className='profile-squad'; row.dataset.squadId=s.id;
       const name=document.createElement('input');
@@ -1893,6 +1897,14 @@ export default class GameScene extends Phaser.Scene {
       );
       list.appendChild(row);
     });
+    if(pages>1){
+      const pager=document.createElement('div'); pager.className='profile-pager';
+      const go=d=>()=>{ this._profilePage+=d; this._renderProfile(); };
+      const prev=btn('◂',tr('Previous page'),'is-compact',go(-1)), next=btn('▸',tr('Next page'),'is-compact',go(1));
+      prev.disabled=this._profilePage<=0; next.disabled=this._profilePage>=pages-1;
+      const info=document.createElement('span'); info.textContent=`${this._profilePage+1}/${pages}`;
+      pager.append(prev,info,next); list.appendChild(pager);
+    }
   }
   _profileSnapshot(name){
     return {
@@ -1912,6 +1924,9 @@ export default class GameScene extends Phaser.Scene {
     if(existing) Object.assign(existing,snap);
     else profile.squads.push({...snap,id:`sq-${Date.now().toString(36)}-${Math.random().toString(36).slice(2,7)}`});
     if(!this._writeProfile(this._cleanProfile(profile))) return;
+    // Show the page the saved squad is on.
+    const at=this._readProfile().squads.findIndex(s=>s.name.toLowerCase()===name.toLowerCase());
+    if(at>=0) this._profilePage=Math.floor(at/PROFILE_PAGE_SIZE);
     this._renderProfile();
     this._profileStatus(tr(existing?'Updated "{name}"':'Saved "{name}"',{name}));
   }

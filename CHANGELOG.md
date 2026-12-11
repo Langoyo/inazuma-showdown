@@ -4,6 +4,11 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Saved squads are paged
+- The profile lists saved squads five at a time (`PROFILE_PAGE_SIZE`), with
+  ◂ n/N ▸ underneath. Saving a squad shows the page it lands on.
+- Tests: `profile-and-names.spec.js`.
+
 ## Fix: a technique press no longer opens the team panel
 - Picking a technique could end the duel on the spot: the drawer went, Team
   came back under the finger, and the release landed on it as a click. Team

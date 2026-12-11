@@ -376,4 +376,6 @@ export default {
   "{name} (helping)": "{name} (ajuda)",
   "{name} helps you — pick their move": "{name} te ajuda — escolha a jogada dele",
   "Move picked — waiting for your rival…": "Jogada escolhida — esperando seu rival…",
+  "Previous page": "Página anterior",
+  "Next page": "Próxima página",
 };

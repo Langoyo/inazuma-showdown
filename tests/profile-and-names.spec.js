@@ -203,3 +203,24 @@ test.describe('profile', () => {
     expect(stored.squads[0].formation).toBe('4-4-2');
   });
 });
+
+test('saved squads are paged five at a time, and saving one shows its page', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await page.evaluate(() => {
+    const s = window.__scene, p = s._readProfile();
+    for (let i = 1; i <= 7; i++) p.squads.push({ ...s._profileSnapshot(`Squad ${i}`), id: `sq-test-${i}` });
+    s._writeProfile(s._cleanProfile(p)); s._renderProfile();
+  });
+  await page.locator('#profile-section summary').scrollIntoViewIfNeeded();
+  await page.click('#profile-section summary');
+  await expect(page.locator('#profile-squads .profile-squad')).toHaveCount(5);
+  await expect(page.locator('.profile-pager')).toContainText('1/2');
+  await page.locator('.profile-pager button').last().click();
+  await expect(page.locator('#profile-squads .profile-squad')).toHaveCount(2);
+  await page.locator('.profile-pager button').first().click();
+  // Saving a new one jumps to the page it lands on (the last).
+  await page.fill('#squad-team-name', 'Brand New');
+  await page.evaluate(() => window.__scene._profileSaveCurrent());
+  await expect(page.locator('.profile-pager')).toContainText('2/2');
+  await expect(page.locator('#profile-squads .profile-squad input').last()).toHaveValue('Brand New');
+});
