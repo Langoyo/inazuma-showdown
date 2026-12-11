@@ -35,7 +35,7 @@ test.describe('kits and emblems', () => {
     expect(r.n).toBe(11);
     expect(r.team).toBe('Raimon');
     expect(r.name).toBe('Raimon');
-    expect(r.emblem).toBe('/emblems/raimon.webp');
+    expect(r.emblem).toBe('/emblems/ds/raimon.png');
   });
 
   test("a team with known kits plays in its home kit, and the rival switches to away when they'd look alike", async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe('kits and emblems', () => {
       const raimon = s.rosterAll.filter((p) => p.team === 'Raimon' && p.game === 'IE1').slice(0, 11).map((p) => p.id);
       return { auto: s._payloadEmblem({ starterIds: raimon }), picked: s._payloadEmblem({ starterIds: raimon, emblem: 'Zeus' }), none: s._payloadEmblem({ starterIds: [] }) };
     });
-    expect(r).toEqual({ auto: '/emblems/raimon.webp', picked: '/emblems/zeus.webp', none: null });
+    expect(r).toEqual({ auto: '/emblems/ds/raimon.png', picked: '/emblems/ds/zeus.png', none: null });
   });
 
   test('the PT and stamina indicator turns orange, then red, as they run down', async ({ page }) => {

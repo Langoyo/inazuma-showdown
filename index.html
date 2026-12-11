@@ -886,6 +886,8 @@
     /* The drawer's PT, coloured by what's left like the corner chip. */
     .sheet-pt.lvl-high { color: var(--green); } .sheet-pt.lvl-mid { color: var(--orange); } .sheet-pt.lvl-low { color: var(--red); }
     .profile-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; font-size: 12px; }
+    /* The DS game's own emblems are pixel art: scale them without blurring. */
+    img[src*="/emblems/ds/"] { image-rendering: pixelated; }
   </style>
 </head>
 <body>

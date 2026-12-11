@@ -4,6 +4,18 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## The DS game's own pixel-art emblems for its teams
+- **12 teams wear the DS game's emblems** (`public/emblems/ds/`, from
+  `data_iz/pic2d/team/en/po_e`): Raimon, Royal Academy, Occult, Wild,
+  Brainwashing, Otaku, Shuriken, Farm, Kirkwood, Zeus, Inazuma Kids FC and
+  Street Sally's.
+  - Royal Academy, Shuriken and Farm had no emblem before.
+  - These are the teams our roster shares with the DS game. Their emblems
+    are the first 13 in `po_e`, in the same order as the game's team list
+    (`logic/en/team.pkb`); after that the order diverges, and nothing in the
+    data links an emblem to a team, so the rest stay unassigned.
+- They're drawn without smoothing (pixel art).
+
 ## The DS stadiums' real names; Brainwashing and Kirkwood pitches
 - The game's field table (`data_iz/logic/en/fieldinf.dat`) names each
   stadium beside its `mvNN` code. The DS fields now use those names:
