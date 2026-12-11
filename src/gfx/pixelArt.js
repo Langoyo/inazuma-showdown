@@ -687,7 +687,7 @@ export function makeRepaintedField(scene, key, image, L, box) {
   const hex = (p) => '#' + p.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('');
   // Ground colour cells over the field, ignoring line pixels (well above the
   // cell's median brightness).
-  const CELL = 12, CW = Math.ceil(W / CELL), CH = Math.ceil(FH / CELL), cells = [], lines = [];
+  const CELL = 20, CW = Math.ceil(W / CELL), CH = Math.ceil(FH / CELL), cells = [], lines = [];
   for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
     const ps = [];
     for (let y = j * CELL; y < Math.min(FH, (j + 1) * CELL); y++) for (let x = i * CELL; x < Math.min(W, (i + 1) * CELL); x++) ps.push(at(M + x, M + top + y));
@@ -696,6 +696,18 @@ export function makeRepaintedField(scene, key, image, L, box) {
     const byLum = ps.map((p) => [lum(p), p]).sort((a, b) => a[0] - b[0]), med = byLum[byLum.length >> 1][0];
     cells.push(avg(byLum.slice(byLum.length >> 3, (byLum.length * 5) >> 3).map((e) => e[1])));
     for (const [l, p] of byLum) if (l > med + 45) lines.push(p);
+  }
+  // Soften the cells (a few 3×3 blur passes) so the ground changes gently.
+  for (let pass = 0; pass < 3; pass++) {
+    const prev = cells.map((p) => [...p]);
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
+      const acc = [0, 0, 0]; let n = 0;
+      for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= CW || jj >= CH) continue;
+        const q = prev[jj * CW + ii]; for (let k = 0; k < 3; k++) acc[k] += q[k]; n++;
+      }
+      cells[j * CW + i] = acc.map((v) => v / n);
+    }
   }
   // Four-colour palette (k-means over the cells).
   const sorted = [...cells].sort((a, b) => lum(a) - lum(b));
@@ -706,6 +718,7 @@ export function makeRepaintedField(scene, key, image, L, box) {
     pal = pal.map((q, k) => (groups[k].length ? avg(groups[k]) : q));
   }
   pal.sort((a, b) => lum(a) - lum(b));
+  const palL = pal.map(lum);
   // The run-off's colour, for it and everything past it.
   const out = [];
   for (let y = M + 4; y < M + top - 4; y += 3) for (let x = M; x < M + W; x += 3) out.push(at(x, y));
@@ -722,11 +735,12 @@ export function makeRepaintedField(scene, key, image, L, box) {
         const fx = x / CELL - 0.5, fy = y / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fy), u = fx - i, v = fy - j;
         const a = cellAt(i, j), b = cellAt(i + 1, j), e = cellAt(i, j + 1), f = cellAt(i + 1, j + 1);
         const p = [0, 1, 2].map((k) => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (e[k] * (1 - u) + f[k] * u) * v);
-        const ds = pal.map((q) => (p[0] - q[0]) ** 2 + (p[1] - q[1]) ** 2 + (p[2] - q[2]) ** 2);
-        const order = [0, 1, 2, 3].sort((m, n) => ds[m] - ds[n]);
-        const d0 = Math.sqrt(ds[order[0]]), d1 = Math.sqrt(ds[order[1]]);
-        const t = d0 / Math.max(1e-6, d0 + d1); // 0 = right on the nearest
-        const q = pal[t * 2 * 16 > BAYER4[(y & 3) * 4 + (x & 3)] + 0.5 ? order[1] : order[0]];
+        // Where its brightness sits on the palette's (dark → light) ramp,
+        // dithered between the two neighbours: continuous, so no jumps.
+        const l = lum(p);
+        let k = 0; while (k < 2 && l > palL[k + 1]) k++;
+        const t = Math.max(0, Math.min(1, (l - palL[k]) / Math.max(1e-6, palL[k + 1] - palL[k])));
+        const q = pal[t * 16 > BAYER4[(y & 3) * 4 + (x & 3)] + 0.5 ? k + 1 : k];
         const o = (y * w + x) * 4; d[o] = q[0]; d[o + 1] = q[1]; d[o + 2] = q[2]; d[o + 3] = 255;
       }
       ctx.putImageData(img, M, M + top);

@@ -5,7 +5,7 @@ this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
 ## DS stadiums redrawn in pixel art
-- The DS stadium pitches are no longer the games' blurry low-resolution renders stretched up: each is redrawn in the game's own pixel art at load (`makeRepaintedField`). Its colours are averaged into cells (darker half of each, so the painted lines don't tint them), reduced to a 4-colour palette and laid down with 4×4 ordered dithering, so glows, stripes and patches survive, crisp. Our own markings go on top in the field's line colour, with its penalty box.
+- The DS stadium pitches are no longer the games' blurry low-resolution renders stretched up: each is redrawn in the game's own pixel art at load (`makeRepaintedField`). Its colours are averaged into cells (darker half of each, so the painted lines don't tint them), softened (three 3×3 blur passes over 20-px cells), reduced to a 4-colour palette and laid down by brightness along that palette's dark-to-light ramp with 4×4 ordered dithering, so the ground shades gently with no abrupt colour edges, so glows, stripes and patches survive, crisp. Our own markings go on top in the field's line colour, with its penalty box.
 - Outside the field is one flat colour: the run-off behind the goals and everything the camera sees past the pitch.
 
 ## Inazuma Eleven 3 stadiums and emblems
