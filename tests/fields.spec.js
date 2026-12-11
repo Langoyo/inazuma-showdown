@@ -31,7 +31,7 @@ test.describe('fields', () => {
       const g = src.getContext('2d');
       // The middle of the top goal's back bar (art px): white, drawn by the game.
       // (Past the 80 art px of surround on every side.)
-      const W = src.width, top = 80 + Math.round(170 / 2), gd = Math.round(90 / 2);
+      const W = src.width, top = 80 + Math.round(170 / 2), gd = Math.round(55 / 2);
       const d = g.getImageData(Math.round(W / 2), top - gd, 1, 1).data;
       return { field: s.fieldId, key: img.texture.key, w: src.width, h: src.height, back: [d[0], d[1], d[2]], paW: s.PA_W, paH: s.PA_H, x: img.x, y: img.y };
     });

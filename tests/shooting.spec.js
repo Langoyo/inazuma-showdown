@@ -40,16 +40,16 @@ test.describe('shooting: tap, then pick the spot and the shot', () => {
       put(shooter, 480, 500);
       s._toWorld = (x, y) => ({ x, y });
       s.currentPossession = s.role; s.possRole = s.role; s.activeIdA = shooter.id; s.confrontation = null;
-      s._pointerDown({ x: 580, y: 20 }); // in the goal area but wide of the post: clamped in
+      s._pointerDown({ x: 600, y: 20 }); // in the goal area but wide of the post (575): clamped in
       const requested = s.pendingShoot;
       s._startConfront('shot', 'A', 'B', s.time.now, { target: requested });
       return { requested, type: s.confrontation.type, solo: s.confrontation.solo, target: s.shotSeq.target, line: s.confrontation.shotLine.to };
     });
-    expect(r.requested).toEqual({ x: 542, y: 0 });
+    expect(r.requested).toEqual({ x: 567, y: 0 });
     expect(r.type).toBe('strike');
     expect(r.solo).toBe(true);
-    expect(r.target).toEqual({ x: 542, y: 0 });
-    expect(r.line).toEqual({ x: 542, y: 0 });
+    expect(r.target).toEqual({ x: 567, y: 0 });
+    expect(r.line).toEqual({ x: 567, y: 0 });
   });
 
   test('during the strike, goal taps move the aim, and the shot is built from wherever it ends up', async ({ page }) => {
@@ -131,7 +131,7 @@ test.describe('keeper position and reach', () => {
       const at = (x, y) => s._formPos('B', 0, { x, y });
       return { right: at(900, 500), left: at(60, 500), mid: at(480, 500), angled: at(640, 600), byline: at(940, 40) };
     });
-    // B defends the goal on y=0, centred on x=480, posts at ±70.
+    // B defends the goal on y=0, centred on x=480, posts at ±95.
     expect(r.mid.x).toBe(480);
     // A wide ball pulls the keeper well across (the old slide stopped at ±42).
     expect(r.right.x).toBeGreaterThan(480 + 42); expect(r.right.x).toBeLessThanOrEqual(480 + 62);

@@ -24,7 +24,7 @@ const FIELD_LOGICAL_W   = 960;   // world size (px)
 const FIELD_LOGICAL_H   = 1520;
 const VIEWPORT_W        = 480;   // canvas size — what the player actually sees
 const VIEWPORT_H        = 760;
-const GOAL_HALF_WIDTH   = 70;
+const GOAL_HALF_WIDTH   = 95;   // a wide mouth (190 px), shallow net (GOAL_DEPTH)
 const GOAL_CLICK_MARGIN = 80;
 // Room behind each goal line. The pitch itself still ends at the line, but the
 // camera may scroll past it, so the goal can sit in the middle of the screen
@@ -42,7 +42,7 @@ const VIEW_MARGIN_X     = VIEW_MARGIN/2;
 const PICK_PAGE_SIZE    = 30;  // players per Browse Players page
 const PICK_LIST_MIN_H   = 150; // px: the card list's least height on a wide screen
 const FIELD_KEY         = 'inazuma.field'; // last field picked, a per-browser convenience
-const GOAL_DEPTH        = 90;
+const GOAL_DEPTH        = 55;
 // How long the full-time screen stays up before it drops back to the menu.
 // Where full time leaves a note for the page it reloads into (see _returnToMenu).
 // The last rival name typed in the multiplayer panel, so a reload (every

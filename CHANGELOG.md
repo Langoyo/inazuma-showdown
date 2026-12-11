@@ -4,6 +4,14 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Wider, shallower goals
+- The goal mouth is 190 px wide (`GOAL_HALF_WIDTH` 70 → 95) and the net
+  reaches 55 px back (`GOAL_DEPTH` 90 → 55). The goal sensors, the shooting
+  area, the aim limits and the keeper's post-to-post cover all follow the
+  width; the drawn goal area widens with it.
+- Tests: `shooting.spec.js` (the clamped aim) and `fields.spec.js` (the net's
+  back bar) updated.
+
 ## Saved squads are paged
 - The profile lists saved squads five at a time (`PROFILE_PAGE_SIZE`), with
   ◂ n/N ▸ underneath. Saving a squad shows the page it lands on.
