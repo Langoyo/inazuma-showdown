@@ -4,6 +4,14 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Every DS emblem in the emblem picker
+- The emblem picker also offers the DS game's other emblems, those of
+  teams we don't have ("DS emblem #NNN", after the teams' ones): 99 distinct
+  images out of `po_e`'s 131 (`public/emblems/ds/all/`,
+  `src/data/ds-emblems.json`). A pick is stored as `ds:NNN` and shows on the
+  scoreboard and the match summary like any other.
+- Tests: `kits.spec.js`.
+
 ## The DS game's own pixel-art emblems for its teams
 - **12 teams wear the DS game's emblems** (`public/emblems/ds/`, from
   `data_iz/pic2d/team/en/po_e`): Raimon, Royal Academy, Occult, Wild,

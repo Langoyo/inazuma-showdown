@@ -391,4 +391,5 @@ export default {
   "Flash Facility: Steel": "Centre Flash : acier",
   "Flash Facility: Wood": "Centre Flash : bois",
   "Flash Facility: Rock": "Centre Flash : roche",
+  "DS emblem": "Écusson DS",
 };

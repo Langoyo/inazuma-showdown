@@ -11,6 +11,9 @@
 // a colour the player picks by hand gives a plain kit in that colour.
 import KITS from './kits.json';
 import EMBLEMS from './emblems.json';
+// Every distinct emblem in the DS game (data_iz/pic2d/team/en/po_e), most of
+// them for teams we don't have: offered in the emblem picker as 'ds:NNN'.
+import DS_EMBLEMS from './ds-emblems.json';
 
 const int = (h) => { const n = parseInt(String(h || '').replace('#', ''), 16); return Number.isNaN(n) ? null : n; };
 const toInts = (k) => k && { shirt: int(k.shirt), sleeves: int(k.sleeves), shorts: int(k.shorts), socks: int(k.socks) };
@@ -44,11 +47,21 @@ export function teamEmblem(team, game) {
 
 /** Every team that has an emblem, as { key, team, url } (key may carry |GO). */
 export function allEmblems() {
-  return Object.entries(EMBLEMS).map(([key, url]) => ({ key, team: key.split('|')[0], url }));
+  return [
+    ...Object.entries(EMBLEMS).map(([key, url]) => ({ key, team: key.split('|')[0], url })),
+    ...DS_EMBLEMS.map((n) => ({ key: dsKey(n), team: `DS #${n}`, url: dsUrl(n), ds: true })),
+  ];
 }
+const pad3 = (n) => String(n).padStart(3, '0');
+const dsKey = (n) => `ds:${pad3(n)}`;
+const dsUrl = (n) => `/emblems/ds/all/${pad3(n)}.png`;
 
 /** An emblem URL by its key (as allEmblems gives it). */
-export const emblemByKey = (key) => (key && EMBLEMS[key]) || null;
+export const emblemByKey = (key) => {
+  if (!key) return null;
+  const ds = /^ds:(\d{3})$/.exec(key);
+  return ds ? (DS_EMBLEMS.includes(+ds[1]) ? dsUrl(+ds[1]) : null) : (EMBLEMS[key] || null);
+};
 
 /** A one-colour kit: shirt, sleeves and socks in `color`, dark shorts. */
 export function plainKit(color) {

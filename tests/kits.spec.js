@@ -209,3 +209,18 @@ test('picking another team renames the squad too, but never over a name you type
   await pickTeam(page, 'raimon');
   await expect(page.locator('#squad-team-name')).toHaveValue('My Eleven');
 });
+
+test('the emblem picker also offers every DS emblem, even those of teams we don\'t have; a picked one shows on the scoreboard', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await page.click('#squad-emblem-btn');
+  const ds = page.locator('.team-tile', { hasText: 'DS emblem' });
+  expect(await ds.count()).toBeGreaterThan(90);
+  const tile = ds.nth(20); const key = await tile.getAttribute('data-key');
+  await tile.click();
+  expect(await page.evaluate(() => window.__scene.myEmblem)).toBe(key);
+  await page.click('#pitch-randomize-btn');
+  await page.click('#confirm-squad-btn');
+  await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
+  await expect(page.locator('#score-emblem-a')).toHaveAttribute('src', `/emblems/ds/all/${key.slice(3)}.png`);
+});
+

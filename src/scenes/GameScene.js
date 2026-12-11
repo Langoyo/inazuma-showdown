@@ -1464,7 +1464,7 @@ export default class GameScene extends Phaser.Scene {
     }
     if(this._teamsMode==='emblem'){
       return [{key:null,label:tr('Automatic'),meta:'',url:null,auto:true},
-        ...allEmblems().sort((a,b)=>a.team.localeCompare(b.team)).map(e=>({key:e.key,label:e.team,meta:e.key.includes('|')?e.key.split('|')[1]:'',url:e.url}))];
+        ...allEmblems().sort((a,b)=>(!!a.ds-!!b.ds)||(a.ds?a.key.localeCompare(b.key):a.team.localeCompare(b.team))).map(e=>({key:e.key,label:e.ds?tr('DS emblem'):e.team,meta:e.ds?e.team.replace('DS ',''):(e.key.includes('|')?e.key.split('|')[1]:''),url:e.url}))];
     }
     return this._teamEraOptions().map(o=>{
       const {team,game}=this._parseTeamFilter(o.value);
