@@ -13,7 +13,7 @@ import { makeSeededKnockout, makeLeague, recordKnockoutResult, recordLeagueResul
 import TEAM_RENAMES from '../data/team-renames.json';
 import { STORY_RUNS, STORY_MIN_PLAYERS, getStoryRun, startStory, recordStoryResult, saveStory, loadStory, clearStory } from '../data/story.js';
 import { playKick, playPass, playGoal, playWhistle, playGkSave, isSfxEnabled, setSfxEnabled } from '../audio/sfx.js';
-import { ensurePixelTextures, makeFieldTexture, makeThemedPitch, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade, hairTexture, HAIR_STYLE_COUNT, playerFrame } from '../gfx/pixelArt.js';
+import { ensurePixelTextures, makeFieldTexture, makeRepaintedField, makeThemedPitch, TEX, ART_SCALE, RUN_CYCLE, BALL_FRAMES, shade, hairTexture, HAIR_STYLE_COUNT, playerFrame } from '../gfx/pixelArt.js';
 import { hairColorFor, DEFAULT_HAIR } from '../gfx/hairColor.js';
 import { FIELDS, DEFAULT_FIELD, fieldById } from '../data/fields.js';
 import { allKitTeams, kitsByKey, teamKits, teamEmblem, plainKit, plainKeeperKit, allEmblems, emblemByKey } from '../data/kits.js';
@@ -138,8 +138,7 @@ const DUEL_HELP_RADIUS  = 65;
 const CHOICES_PER_PAGE  = 4;
 const PROFILE_PAGE_SIZE = 5;   // saved squads per page in the profile
 const TEAM_BLOCK_MS     = 2000; // Team can't be pressed for this long after a duel's drawer goes
-const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
-const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
+const DRAWER_GRAB_PX    = 44;  // the duel drawer's top edge: a tap there folds / opens it
 const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
@@ -714,25 +713,17 @@ export default class GameScene extends Phaser.Scene {
       e.stopPropagation();
       this._setDuelFolded(!document.getElementById('confrontation-ui').classList.contains('collapsed'));
     });
-    // Drag the drawer's top edge (the handle and title) down to fold it, up
-    // to open it again.
+    // A tap on the drawer's top edge (the handle and title) folds it, or
+    // opens it again.
     {
-      const panel=document.getElementById('confrontation-ui'); let drag=null;
+      const panel=document.getElementById('confrontation-ui');
       panel.addEventListener('pointerdown',(e)=>{
         if(e.target.closest('button')) return;
         const r=panel.getBoundingClientRect();
         if(e.clientY-r.top>DRAWER_GRAB_PX) return; // only its top edge
-        drag={y:e.clientY,id:e.pointerId}; try{ panel.setPointerCapture(e.pointerId); }catch{}
         e.stopPropagation();
+        this._setDuelFolded(!panel.classList.contains('collapsed'));
       });
-      panel.addEventListener('pointermove',(e)=>{
-        if(!drag||e.pointerId!==drag.id) return;
-        const dy=e.clientY-drag.y, folded=panel.classList.contains('collapsed');
-        if(!folded&&dy>DRAWER_SWIPE_PX){ this._setDuelFolded(true); drag=null; }
-        else if(folded&&dy<-DRAWER_SWIPE_PX){ this._setDuelFolded(false); drag=null; }
-      });
-      const end=()=>{ drag=null; };
-      panel.addEventListener('pointerup',end); panel.addEventListener('pointercancel',end);
     }
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
@@ -1108,7 +1099,7 @@ export default class GameScene extends Phaser.Scene {
     this.PA_W=f.box?this.FIELD_W*f.box.w:L.paW; this.PA_H=f.box?this.FIELD_H*f.box.h:L.paH;
     const key=`px-field-${f.id}`;
     if(f.theme){ this.pitchImage.setTexture(f.theme==='classic'?TEX.pitch:makeThemedPitch(this,key,f.theme,L)); this.fieldReady=true; return; }
-    const show=()=>{ if(this.fieldId!==f.id) return; makeFieldTexture(this,key,this.textures.get(`${key}-src`).getSourceImage(),L); this.pitchImage.setTexture(key); this.fieldReady=true; };
+    const show=()=>{ if(this.fieldId!==f.id) return; const src=this.textures.get(`${key}-src`).getSourceImage(); if(f.repaint) makeRepaintedField(this,key,src,L,f.box); else makeFieldTexture(this,key,src,L); this.pitchImage.setTexture(key); this.fieldReady=true; };
     this.fieldReady=false;
     if(this.textures.exists(`${key}-src`)){ show(); return; }
     this.load.image(`${key}-src`,f.image);
@@ -1473,7 +1464,7 @@ export default class GameScene extends Phaser.Scene {
     }
     if(this._teamsMode==='emblem'){
       return [{key:null,label:tr('Automatic'),meta:'',url:null,auto:true},
-        ...allEmblems().sort((a,b)=>a.team.localeCompare(b.team)).map(e=>({key:e.key,label:e.team,meta:e.key.includes('|')?e.key.split('|')[1]:'',url:e.url}))];
+        ...allEmblems().sort((a,b)=>(!!a.ds-!!b.ds)||(a.ds?a.key.localeCompare(b.key):a.team.localeCompare(b.team))).map(e=>({key:e.key,label:e.ds?tr('DS emblem'):e.team,meta:e.ds?e.team.replace('DS ',''):(e.key.includes('|')?e.key.split('|')[1]:''),url:e.url}))];
     }
     return this._teamEraOptions().map(o=>{
       const {team,game}=this._parseTeamFilter(o.value);

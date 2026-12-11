@@ -15,7 +15,11 @@ test.describe('fields', () => {
   test('the Field menu lists every pitch, classic first and picked by default', async ({ page }) => {
     await waitForRosterLoaded(page);
     const opts = await page.locator('#field-select option').evaluateAll((os) => os.map((o) => o.value));
-    expect(opts).toEqual(['classic', 'raimon', 'royal', 'zeus', 'shopping', 'genesis', 'fuji', 'umbrella']);
+    expect(opts).toEqual(['classic', 'raimon', 'royal', 'zeus', 'shopping', 'genesis', 'fuji', 'umbrella',
+      ...['mv02', 'mv08', 'mv09', 'mv10', 'mv11', 'mv12', 'mv13', 'mv14', 'mv06', 'mv60', 'mv81', 'mv85', 'mv89'].map((m) => `ds-${m}`),
+      ...['mv15', 'mv16', 'mv17', 'mv18', 'mv19', 'mv20', 'mv22', 'mv23', 'mv25', 'mv26', 'mv27', 'mv28', 'mv70',
+        'mv43', 'mv44', 'mv45', 'mv46', 'mv47', 'mv48'].map((m) => `ds2-${m}`),
+      ...['mv03', 'mv07', 'mv83', 'mv84'].map((m) => `ds3-${m}`)]);
     await expect(page.locator('#field-select')).toHaveValue('classic');
   });
 
@@ -88,4 +92,36 @@ test.describe('fields', () => {
     });
     expect(r).toEqual({ field: 'classic', key: 'px-pitch', paW: 480 });
   });
+
+  test('a field from the DS stadiums (the basketball court) loads at the game\'s layout, with its painted box', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await pickTeam(page, 'raimon');
+    await page.selectOption('#field-select', 'ds-mv60');
+    await start(page);
+    await page.waitForFunction(() => window.__scene.fieldReady === true, { timeout: 10000 });
+    const r = await page.evaluate(() => {
+      const s = window.__scene, src = s.textures.get('px-field-ds-mv60').getSourceImage();
+      return { key: s.pitchImage.texture.key, w: src.width, h: src.height, paW: s.PA_W };
+    });
+    expect(r).toEqual({ key: 'px-field-ds-mv60', w: 640, h: 1090, paW: 960 * 0.55 });
+  });
+});
+
+test('a DS stadium is redrawn in pixel art: one flat colour outside the field, a dithered palette inside', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForFunction(() => window.__scene);
+  const r = await page.evaluate(async () => {
+    const s = window.__scene; s._applyField('ds2-mv27');
+    for (let i = 0; i < 100 && !s.fieldReady; i++) await new Promise((res) => setTimeout(res, 50));
+    const c = s.textures.get('px-field-ds2-mv27').getSourceImage(), ctx = c.getContext('2d');
+    const px = (x, y) => Array.from(ctx.getImageData(x, y, 1, 1).data).join();
+    // Corners of the surround, the run-off beside a goal, and a touchline-side strip.
+    const outside = new Set([px(2, 2), px(c.width - 3, 2), px(2, c.height - 3), px(30, 120), px(c.width - 30, 400), px(400, 100)]);
+    const colours = new Set();
+    const d = ctx.getImageData(100, 300, 60, 200).data; // ground between the touchline and the box
+    for (let i = 0; i < d.length; i += 4) colours.add(`${d[i]},${d[i + 1]},${d[i + 2]}`);
+    return { outside: outside.size, inside: colours.size };
+  });
+  expect(r.outside).toBe(1);
+  expect(r.inside).toBeLessThanOrEqual(4); // the 4-colour palette
 });

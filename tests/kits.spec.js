@@ -35,7 +35,7 @@ test.describe('kits and emblems', () => {
     expect(r.n).toBe(11);
     expect(r.team).toBe('Raimon');
     expect(r.name).toBe('Raimon');
-    expect(r.emblem).toBe('/emblems/raimon.webp');
+    expect(r.emblem).toBe('/emblems/ds/raimon.png');
   });
 
   test("a team with known kits plays in its home kit, and the rival switches to away when they'd look alike", async ({ page }) => {
@@ -97,7 +97,7 @@ test.describe('kits and emblems', () => {
       const raimon = s.rosterAll.filter((p) => p.team === 'Raimon' && p.game === 'IE1').slice(0, 11).map((p) => p.id);
       return { auto: s._payloadEmblem({ starterIds: raimon }), picked: s._payloadEmblem({ starterIds: raimon, emblem: 'Zeus' }), none: s._payloadEmblem({ starterIds: [] }) };
     });
-    expect(r).toEqual({ auto: '/emblems/raimon.webp', picked: '/emblems/zeus.webp', none: null });
+    expect(r).toEqual({ auto: '/emblems/ds/raimon.png', picked: '/emblems/ds/zeus.png', none: null });
   });
 
   test('the PT and stamina indicator turns orange, then red, as they run down', async ({ page }) => {
@@ -209,3 +209,18 @@ test('picking another team renames the squad too, but never over a name you type
   await pickTeam(page, 'raimon');
   await expect(page.locator('#squad-team-name')).toHaveValue('My Eleven');
 });
+
+test('the emblem picker also offers every DS emblem, even those of teams we don\'t have; a picked one shows on the scoreboard', async ({ page }) => {
+  await waitForRosterLoaded(page);
+  await page.click('#squad-emblem-btn');
+  const ds = page.locator('.team-tile', { hasText: 'DS emblem' });
+  expect(await ds.count()).toBeGreaterThan(90);
+  const tile = ds.nth(20); const key = await tile.getAttribute('data-key');
+  await tile.click();
+  expect(await page.evaluate(() => window.__scene.myEmblem)).toBe(key);
+  await page.click('#pitch-randomize-btn');
+  await page.click('#confirm-squad-btn');
+  await page.waitForFunction(() => window.__scene?.matchStarted === true, { timeout: 10000 });
+  await expect(page.locator('#score-emblem-a')).toHaveAttribute('src', `/emblems/ds/all/${key.slice(3)}.png`);
+});
+

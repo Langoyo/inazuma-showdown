@@ -4,6 +4,71 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## DS stadiums redrawn in pixel art
+- The DS stadium pitches are no longer the games' blurry low-resolution renders stretched up: each is redrawn in the game's own pixel art at load (`makeRepaintedField`). Its colours are averaged into cells (darker half of each, so the painted lines don't tint them), softened (three 3×3 blur passes over 20-px cells), reduced to a 4-colour palette and laid down by brightness along that palette's dark-to-light ramp with 4×4 ordered dithering, so the ground shades gently with no abrupt colour edges, so glows, stripes and patches survive, crisp. Our own markings go on top in the field's line colour, with its penalty box.
+- Outside the field is one flat colour: the run-off behind the goals and everything the camera sees past the pitch.
+
+## Inazuma Eleven 3 stadiums and emblems
+- 4 more stadiums from Inazuma Eleven 3 (Garshield Pitch, Wildcat Stadium and two training halls); its other pitches are the first two games'.
+- 141 more emblems from Inazuma Eleven 3 in the emblem picker (numbered from 400: 400 + their index in IE3's `po_e`); its other 100 are already there.
+
+## Every DS emblem in the emblem picker
+- 4 more emblems from Inazuma Eleven 2 in the emblem picker (the other 127 are the same as the first game's).
+- 19 more stadiums from Inazuma Eleven 2 in the field picker (New Raimon, Alpine, Fauxshore, Mary Times, the Alius stone chamber, the training halls…), named in English from the game's Japanese field table.
+- The emblem picker also offers the DS game's other emblems, those of
+  teams we don't have ("DS emblem #NNN", after the teams' ones): 99 distinct
+  images out of `po_e`'s 131 (`public/emblems/ds/all/`,
+  `src/data/ds-emblems.json`). A pick is stored as `ds:NNN` and shows on the
+  scoreboard and the match summary like any other.
+- Tests: `kits.spec.js`.
+
+## The DS game's own pixel-art emblems for its teams
+- **12 teams wear the DS game's emblems** (`public/emblems/ds/`, from
+  `data_iz/pic2d/team/en/po_e`): Raimon, Royal Academy, Occult, Wild,
+  Brainwashing, Otaku, Shuriken, Farm, Kirkwood, Zeus, Inazuma Kids FC and
+  Street Sally's.
+  - Royal Academy, Shuriken and Farm had no emblem before.
+  - These are the teams our roster shares with the DS game. Their emblems
+    are the first 13 in `po_e`, in the same order as the game's team list
+    (`logic/en/team.pkb`); after that the order diverges, and nothing in the
+    data links an emblem to a team, so the rest stay unassigned.
+- They're drawn without smoothing (pixel art).
+
+## The DS stadiums' real names; Brainwashing and Kirkwood pitches
+- The game's field table (`data_iz/logic/en/fieldinf.dat`) names each
+  stadium beside its `mvNN` code. The DS fields now use those names:
+  - the teams' pitches: Raimon Pitch 2, Wild, Brainwashing, Otaku,
+    Shuriken, Farm, Kirkwood and Warehouse;
+  - Friendly Ground;
+  - the Basketball Court (a mini-battle ground);
+  - the Flash Training Facility's Steel, Wood and Rock pitches.
+- Brainwashing and Kirkwood are added; Meadow is now the Wild pitch.
+
+## Eleven fields from the DS game's stadiums
+- **New fields** (`src/data/fields.js`, `public/fields/ds_*.png`): Green
+  Ground, Sand Ground, Meadow, Striped Lawn, Sand-Edged Lawn, Teal Turf,
+  Worn Dirt, Basketball Court, Floodlit Turf, Stone Ground and Teal Arena.
+- **Where they come from:** the DS game's own match stadiums
+  (`data_iz/model/obj/mv_nsbtx.pkb`).
+  - The `.pkh` lists the entries of the `.pkb`; each entry is an
+    LZ10-compressed Nitro BTX0 texture set.
+  - Every stadium has a 128x256 texture holding a quarter of its pitch: the
+    halfway line at the top, the centre line on the right, the touchline on
+    the left, the goal line near the bottom.
+  - Each field mirrors that quarter four ways onto our layout. The touchline
+    and goal line are detected so they land on the pitch's real edges (to
+    within 2–3 px). The 80 px surround is in the run-off's colour.
+  - Their painted penalty boxes were measured, and fouls go by them.
+- The game files carry no stadium names, so these names describe the
+  ground; they're translated like the rest of the interface.
+- Tests: `fields.spec.js` (the full list; the basketball court loads at the
+  layout with its box).
+
+## Tap the duel drawer's top to fold it
+- The drawer's top edge (handle and title) is no longer dragged: a tap there
+  folds it, another opens it again, like ▾.
+- Tests: `hud-layout.spec.js`.
+
 ## Wider, shallower goals
 - The goal mouth is 190 px wide (`GOAL_HALF_WIDTH` 70 → 95) and the net
   reaches 55 px back (`GOAL_DEPTH` 90 → 55). The goal sensors, the shooting

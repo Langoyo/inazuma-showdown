@@ -848,8 +848,7 @@
     /* A grab handle; ▾ folds the drawer down to its title. */
     #confrontation-ui::before { content: ''; position: absolute; top: 5px; left: 50%; width: 42px; height: 4px; margin-left: -21px; border-radius: 2px; background: rgba(255,255,255,0.35); }
     #conf-collapse { position: absolute; top: 6px; right: 8px; }
-    #confrontation-ui { touch-action: none; }
-    #confrontation-ui::before { cursor: grab; }
+    #confrontation-ui::before { cursor: pointer; }
     #confrontation-title, #confrontation-player-info { background: transparent; border: 0; }
     #confrontation-title { font-size: 12px; color: var(--gold); padding: 0 34px; text-align: center; }
     #confrontation-player-info { padding: 0; width: min(94vw, 420px); }
@@ -887,6 +886,8 @@
     /* The drawer's PT, coloured by what's left like the corner chip. */
     .sheet-pt.lvl-high { color: var(--green); } .sheet-pt.lvl-mid { color: var(--orange); } .sheet-pt.lvl-low { color: var(--red); }
     .profile-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; font-size: 12px; }
+    /* The DS game's own emblems are pixel art: scale them without blurring. */
+    img[src*="/emblems/ds/"] { image-rendering: pixelated; }
   </style>
 </head>
 <body>
