@@ -138,8 +138,7 @@ const DUEL_HELP_RADIUS  = 65;
 const CHOICES_PER_PAGE  = 4;
 const PROFILE_PAGE_SIZE = 5;   // saved squads per page in the profile
 const TEAM_BLOCK_MS     = 2000; // Team can't be pressed for this long after a duel's drawer goes
-const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
-const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
+const DRAWER_GRAB_PX    = 44;  // the duel drawer's top edge: a tap there folds / opens it
 const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
@@ -714,25 +713,17 @@ export default class GameScene extends Phaser.Scene {
       e.stopPropagation();
       this._setDuelFolded(!document.getElementById('confrontation-ui').classList.contains('collapsed'));
     });
-    // Drag the drawer's top edge (the handle and title) down to fold it, up
-    // to open it again.
+    // A tap on the drawer's top edge (the handle and title) folds it, or
+    // opens it again.
     {
-      const panel=document.getElementById('confrontation-ui'); let drag=null;
+      const panel=document.getElementById('confrontation-ui');
       panel.addEventListener('pointerdown',(e)=>{
         if(e.target.closest('button')) return;
         const r=panel.getBoundingClientRect();
         if(e.clientY-r.top>DRAWER_GRAB_PX) return; // only its top edge
-        drag={y:e.clientY,id:e.pointerId}; try{ panel.setPointerCapture(e.pointerId); }catch{}
         e.stopPropagation();
+        this._setDuelFolded(!panel.classList.contains('collapsed'));
       });
-      panel.addEventListener('pointermove',(e)=>{
-        if(!drag||e.pointerId!==drag.id) return;
-        const dy=e.clientY-drag.y, folded=panel.classList.contains('collapsed');
-        if(!folded&&dy>DRAWER_SWIPE_PX){ this._setDuelFolded(true); drag=null; }
-        else if(folded&&dy<-DRAWER_SWIPE_PX){ this._setDuelFolded(false); drag=null; }
-      });
-      const end=()=>{ drag=null; };
-      panel.addEventListener('pointerup',end); panel.addEventListener('pointercancel',end);
     }
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on

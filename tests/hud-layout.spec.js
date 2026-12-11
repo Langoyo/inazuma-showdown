@@ -91,9 +91,9 @@ test.describe('folding the duel drawer', () => {
   });
 });
 
-test.describe('dragging the duel drawer', () => {
+test.describe('tapping the duel drawer\'s top', () => {
   test.use({ viewport: { width: 412, height: 915 } });
-  test('dragging its top edge down folds it; dragging up opens it again', async ({ page }) => {
+  test('a tap on its top edge folds it, another opens it; nothing is picked', async ({ page }) => {
     await waitForRosterLoaded(page);
     await startMatch(page);
     await page.evaluate(() => {
@@ -101,19 +101,16 @@ test.describe('dragging the duel drawer', () => {
       s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[5].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
     });
     await page.waitForTimeout(400);
-    const drag = async (dy) => {
+    const tapTop = async () => {
       const r = await page.locator('#confrontation-ui').boundingBox();
-      const x = r.x + r.width / 2, y = r.y + 8;
-      await page.mouse.move(x, y); await page.mouse.down();
-      await page.mouse.move(x, y + dy, { steps: 6 }); await page.mouse.up();
+      await page.mouse.click(r.x + r.width / 3, r.y + 8);
       await page.waitForTimeout(200);
     };
-    await drag(80);
+    await tapTop();
     await expect(page.locator('#confrontation-ui')).toHaveClass(/collapsed/);
     await expect(page.locator('#sub-button')).toBeVisible();
-    await drag(-80);
+    await tapTop();
     await expect(page.locator('#confrontation-ui')).not.toHaveClass(/collapsed/);
-    // Nothing was picked or lined up by the drags.
     expect(await page.evaluate(() => [window.__scene.queuedPass, window.__scene.confrontation?.attackerChoice ?? null])).toEqual([null, null]);
   });
 });

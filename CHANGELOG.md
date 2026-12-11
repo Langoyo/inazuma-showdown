@@ -4,6 +4,11 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Tap the duel drawer's top to fold it
+- The drawer's top edge (handle and title) is no longer dragged: a tap there
+  folds it, another opens it again, like ▾.
+- Tests: `hud-layout.spec.js`.
+
 ## Wider, shallower goals
 - The goal mouth is 190 px wide (`GOAL_HALF_WIDTH` 70 → 95) and the net
   reaches 55 px back (`GOAL_DEPTH` 90 → 55). The goal sensors, the shooting
