@@ -4,6 +4,10 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Inazuma Eleven 3 stadiums and emblems
+- 4 more stadiums from Inazuma Eleven 3 (Garshield Pitch, Wildcat Stadium and two training halls); its other pitches are the first two games'.
+- 141 more emblems from Inazuma Eleven 3 in the emblem picker (numbered from 400: 400 + their index in IE3's `po_e`); its other 100 are already there.
+
 ## Every DS emblem in the emblem picker
 - 4 more emblems from Inazuma Eleven 2 in the emblem picker (the other 127 are the same as the first game's).
 - 19 more stadiums from Inazuma Eleven 2 in the field picker (New Raimon, Alpine, Fauxshore, Mary Times, the Alius stone chamber, the training halls…), named in English from the game's Japanese field table.

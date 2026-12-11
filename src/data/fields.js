@@ -56,6 +56,13 @@ export const FIELDS = [
     ['mv47', 'Training Hall: Pumpkin 2', DS_BOX],
     ['mv48', 'Training Hall: Tea 2', DS_BOX],
   ].map(([mv, name, box]) => ({ id: `ds2-${mv}`, name, image: `/fields/ds2_${mv}.png`, box })),
+  // And from Inazuma Eleven 3's (most of its pitches are the first two games').
+  ...[
+    ['mv03', 'Garshield Pitch', DS_BOX],
+    ['mv07', 'Wildcat Stadium', DS_BOX],
+    ['mv83', 'Training Hall: Boss', DS_BOX_S],
+    ['mv84', 'Extra Training Hall', DS_BOX_S],
+  ].map(([mv, name, box]) => ({ id: `ds3-${mv}`, name, image: `/fields/ds3_${mv}.png`, box })),
 ];
 
 export const DEFAULT_FIELD = 'classic';
