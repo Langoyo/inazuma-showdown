@@ -91,6 +91,33 @@ test.describe('folding the duel drawer', () => {
   });
 });
 
+test.describe('dragging the duel drawer', () => {
+  test.use({ viewport: { width: 412, height: 915 } });
+  test('dragging its top edge down folds it; dragging up opens it again', async ({ page }) => {
+    await waitForRosterLoaded(page);
+    await startMatch(page);
+    await page.evaluate(() => {
+      const s = window.__scene; s.possRole = 'A';
+      s.confrontation = { type: 'duel', attackerRole: 'A', defenderRole: 'B', attackerId: s.activeIdA, defenderId: s.teamB[5].id, deadline: s.time.now + 60000, attackerChoice: null, defenderChoice: null };
+    });
+    await page.waitForTimeout(400);
+    const drag = async (dy) => {
+      const r = await page.locator('#confrontation-ui').boundingBox();
+      const x = r.x + r.width / 2, y = r.y + 8;
+      await page.mouse.move(x, y); await page.mouse.down();
+      await page.mouse.move(x, y + dy, { steps: 6 }); await page.mouse.up();
+      await page.waitForTimeout(200);
+    };
+    await drag(80);
+    await expect(page.locator('#confrontation-ui')).toHaveClass(/collapsed/);
+    await expect(page.locator('#sub-button')).toBeVisible();
+    await drag(-80);
+    await expect(page.locator('#confrontation-ui')).not.toHaveClass(/collapsed/);
+    // Nothing was picked or lined up by the drags.
+    expect(await page.evaluate(() => [window.__scene.queuedPass, window.__scene.confrontation?.attackerChoice ?? null])).toEqual([null, null]);
+  });
+});
+
 test.describe('duel choices', () => {
   test('come as a 2x2 grid of equal boxes, normal action first, with pages beyond four', async ({ page }) => {
     await waitForRosterLoaded(page);

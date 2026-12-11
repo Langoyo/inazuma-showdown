@@ -133,6 +133,8 @@ const STUN_MS           = 2500;  // how long the loser is frozen after a duel
 // move too (the AI by its level); one not picked in time is a normal action.
 const DUEL_HELP_RADIUS  = 65;
 const CHOICES_PER_PAGE  = 4;
+const DRAWER_GRAB_PX    = 44;  // the duel drawer's draggable top edge
+const DRAWER_SWIPE_PX   = 30;  // how far a drag folds / opens it
 const HUD_LAYOUT_MS     = 150; // how often the HUD is re-laid out so nothing overlaps (see _layoutHud)   // the duel's choices: a 2x2 grid, more on pages
 // Fatigue: physical condition (stamina, from each player's roster FP) drains
 // at a flat rate all match — it's the size of the tank that varies per
@@ -705,11 +707,28 @@ export default class GameScene extends Phaser.Scene {
     document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';this._mainPick={key:this._confKey(this.confrontation),choice:'normal'};});
     document.getElementById('conf-collapse').addEventListener('pointerdown',(e)=>{
       e.stopPropagation();
-      const panel=document.getElementById('confrontation-ui'), folded=panel.classList.toggle('collapsed');
-      e.currentTarget.textContent=folded?'▴':'▾';
-      e.currentTarget.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
-      document.body.classList.toggle('duel-open',!folded); this._layoutHud(); // the pad and Team come back at once
+      this._setDuelFolded(!document.getElementById('confrontation-ui').classList.contains('collapsed'));
     });
+    // Drag the drawer's top edge (the handle and title) down to fold it, up
+    // to open it again.
+    {
+      const panel=document.getElementById('confrontation-ui'); let drag=null;
+      panel.addEventListener('pointerdown',(e)=>{
+        if(e.target.closest('button')) return;
+        const r=panel.getBoundingClientRect();
+        if(e.clientY-r.top>DRAWER_GRAB_PX) return; // only its top edge
+        drag={y:e.clientY,id:e.pointerId}; try{ panel.setPointerCapture(e.pointerId); }catch{}
+        e.stopPropagation();
+      });
+      panel.addEventListener('pointermove',(e)=>{
+        if(!drag||e.pointerId!==drag.id) return;
+        const dy=e.clientY-drag.y, folded=panel.classList.contains('collapsed');
+        if(!folded&&dy>DRAWER_SWIPE_PX){ this._setDuelFolded(true); drag=null; }
+        else if(folded&&dy<-DRAWER_SWIPE_PX){ this._setDuelFolded(false); drag=null; }
+      });
+      const end=()=>{ drag=null; };
+      panel.addEventListener('pointerup',end); panel.addEventListener('pointercancel',end);
+    }
     // Technique buttons are rebuilt per confrontation (a player can have more
     // than one of the same category — see techniquesFor), so this listens on
     // their shared container instead of a single fixed button.
@@ -6301,6 +6320,16 @@ export default class GameScene extends Phaser.Scene {
       }
       if(!ok){ let best=modes[0],bestTop=-Infinity; for(const m of modes){ const t=apply(m); if(t>bestTop){ bestTop=t; best=m; } } apply(best); }
     }
+  }
+  /** Folds the duel drawer down to its title bar (the camera pad and Team
+   *  come back, to scroll and draw) or opens it again. */
+  _setDuelFolded(folded){
+    const panel=document.getElementById('confrontation-ui'), btn=document.getElementById('conf-collapse');
+    panel.classList.toggle('collapsed',folded);
+    btn.textContent=folded?'▴':'▾';
+    btn.title=tr(folded?'Show the choices':'Hide the choices to see the pitch');
+    document.body.classList.toggle('duel-open',!folded&&panel.style.display==='flex');
+    this._layoutHud();
   }
   /** ◂ n/N ▸ under a choice grid, or nothing when it all fits on one page.
    *  The buttons carry data-<attr>="-1"/"1" (see the listeners in create). */

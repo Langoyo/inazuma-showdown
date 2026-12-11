@@ -4,6 +4,13 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## Drag the duel drawer to fold it
+- **Dragging the drawer's top edge** (the handle and the title, the top
+  44 px) down by 30 px or more folds it, as ▾ does; dragging the folded bar
+  up opens it again (`_setDuelFolded`). Drags pick nothing and line up no
+  pass.
+- Tests: `hud-layout.spec.js` (drag down folds, drag up opens).
+
 ## A folded duel drawer gives back the pad and Team; the drawer's PT is coloured
 - **Folding the drawer (▾)** brings the camera pad and Team back at once,
   lifted just above the folded title bar, to scroll and draw. Unfolded,
