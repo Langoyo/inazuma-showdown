@@ -52,9 +52,14 @@ for (const [w, h] of sizes) {
         s._startConfront('duel', 'A', 'B', s.time.now); s.confrontation.deadline = s.time.now + 60000;
       });
       await page.waitForTimeout(600);
-      const r = await overlaps(page);
+      let r = await overlaps(page);
       expect(r.shown).toEqual(expect.arrayContaining(['scoreboard', 'confrontation-ui', 'sp-bar-wrap']));
-      expect(await page.locator('#conf-help-row').isVisible()).toBe(true);
+      expect(r.bad).toEqual([]);
+      // Your own move first; then the drawer asks for the helper's.
+      await page.click('#conf-normal');
+      await expect(page.locator('#conf-help-row')).toBeVisible();
+      await page.waitForTimeout(400);
+      r = await overlaps(page);
       expect(r.bad).toEqual([]);
     });
   });

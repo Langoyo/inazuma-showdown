@@ -79,11 +79,15 @@ test('with a helper of your own, you pick their move too, and the duel waits for
     return { hId: h.id, helper: s.confrontation.attackerHelperId };
   });
   expect(ids.helper).toBe(ids.hId);
-  await expect(page.locator('#conf-help-row')).toBeVisible();
-  await expect(page.locator('#conf-help-row .conf-help-who')).toContainText('helping');
-  // Your own move alone: still waiting on the helper's.
+  // One at a time: your own move first (the helper's row isn't up yet)…
+  await expect(page.locator('#conf-normal')).toBeVisible();
+  await expect(page.locator('#conf-help-row')).toBeHidden();
   await page.click('#conf-normal');
-  await page.waitForTimeout(300);
+  // …then the drawer turns to the helper, with their picture and name.
+  await expect(page.locator('#conf-help-row')).toBeVisible();
+  await expect(page.locator('#conf-normal')).toBeHidden();
+  await expect(page.locator('#confrontation-title')).toContainText('helps you');
+  await expect(page.locator('.sheet-portrait')).toBeVisible();
   expect(await page.evaluate(() => !!window.__scene.confrontation?.reveal)).toBe(false);
   // The helper's: now it plays out.
   await page.locator('#conf-help-row [data-hidx="normal"]').click();

@@ -111,15 +111,18 @@
       .score-emblem { width: 30px; height: 23px; }
     }
     #scoreboard .clock  { font-size: 13px; opacity: 0.85; margin-top: 3px; }
+    /* Your player's PT and stamina: a small chip in the top-left corner,
+       the numbers coloured by what's left (see below and _paintHUD). */
     #sp-bar-wrap {
-      position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 10;
-      background: var(--hud-glass); padding: 7px 16px;
-      font-size: 15px; font-weight: bold; border: 3px solid #000;
+      position: fixed; top: 8px; left: 8px; z-index: 10;
+      background: var(--hud-glass); padding: 3px 7px;
+      font-size: 11px; font-weight: bold; border: 2px solid #000; line-height: 1.3;
     }
     /* PT and stamina, coloured by how much is left: green when full or
        nearly, orange from about half, red when low (_paintHUD). */
-    #sp-bar-wrap { display: flex; gap: 14px; align-items: flex-start; }
-    .hud-stat { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; white-space: nowrap; }
+    #sp-bar-wrap { display: flex; flex-direction: column; gap: 1px; }
+    .hud-stat { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; }
+    .hud-stat b { opacity: 0.7; font-weight: normal; }
     .hud-meter { display: block; height: 5px; background: #000; border: 1px solid #000; }
     .hud-meter i { display: block; height: 100%; width: 100%; transition: width .25s linear, background-color .25s; }
     #sp-value.lvl-high, #stamina-value.lvl-high { color: var(--green); }
@@ -829,6 +832,51 @@
     /* …and then without the element wheel. */
     #confrontation-ui.tight .conf-matchup svg, #confrontation-ui.tight .conf-matchup .conf-side .el-badge + svg { display: none; }
     #confrontation-ui.tight .conf-matchup { margin-top: 0; }
+    /* ---- The duel drawer: slides up from the bottom edge, full width, one
+       player's pick at a time (data-step: main → helper → done). */
+    #confrontation-ui {
+      left: 0; right: 0; bottom: 0; transform: none; max-width: none; width: auto;
+      align-items: center; gap: 6px; pointer-events: auto;
+      padding: 14px 12px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(180deg, rgba(30,30,52,0.94), rgba(16,16,28,0.96));
+      border-top: 3px solid var(--gold); border-radius: 12px 12px 0 0;
+      box-shadow: 0 -8px 22px rgba(0,0,0,0.55);
+      animation: drawer-up .2s ease-out;
+    }
+    @keyframes drawer-up { from { transform: translateY(40%); opacity: 0.3; } to { transform: none; opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { #confrontation-ui { animation: none; } }
+    /* A grab handle; ▾ folds the drawer down to its title. */
+    #confrontation-ui::before { content: ''; position: absolute; top: 5px; left: 50%; width: 42px; height: 4px; margin-left: -21px; border-radius: 2px; background: rgba(255,255,255,0.35); }
+    #conf-collapse { position: absolute; top: 6px; right: 8px; }
+    #confrontation-title, #confrontation-player-info { background: transparent; border: 0; }
+    #confrontation-title { font-size: 12px; color: var(--gold); padding: 0 34px; text-align: center; }
+    #confrontation-player-info { padding: 0; width: min(94vw, 420px); }
+    .sheet-head { display: flex; align-items: center; gap: 10px; }
+    .sheet-portrait { flex: 0 0 52px; width: 52px; height: 52px; border: 3px solid #000; outline: 2px solid var(--gold); display: flex; align-items: center; justify-content: center; font-weight: bold; image-rendering: pixelated; }
+    .sheet-who { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; font-size: 13px; }
+    .sheet-who b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sheet-pt { font-size: 11px; color: var(--green); }
+    .sheet-head .conf-matchup { flex: 0 0 auto; flex-direction: column; gap: 0; font-size: 10px; margin: 0; }
+    .sheet-head .conf-help { text-align: left; margin-top: 2px; }
+    #confrontation-timer-wrap { width: min(94vw, 420px); height: 4px; border: 0; background: rgba(255,255,255,0.12); }
+    #confrontation-buttons, #conf-help-row { width: min(94vw, 420px); }
+    #conf-help-row { border-top: 0; padding-top: 0; }
+    #conf-help-row .conf-help-who { display: none; }
+    #confrontation-ui[data-step="helper"] #confrontation-buttons,
+    #confrontation-ui[data-step="done"] #confrontation-buttons { display: none; }
+    #confrontation-ui[data-step="main"] #conf-help-row,
+    #confrontation-ui[data-step="done"] #conf-help-row { display: none !important; }
+    #confrontation-ui.collapsed { padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+    #confrontation-ui.collapsed #confrontation-timer-wrap { display: none; }
+    /* While it's up, the camera pad and Team step aside. */
+    body.duel-open #scroll-controls, body.duel-open #sub-button { visibility: hidden; }
+    /* Wide, short screens: the player on the left, the choices on the right. */
+    #confrontation-ui.wide {
+      display: grid !important; grid-template-columns: minmax(200px, 340px) minmax(260px, 420px); justify-content: center;
+      grid-template-areas: "title title" "info buttons" "timer buttons"; column-gap: 16px; row-gap: 6px; align-items: center;
+    }
+    #confrontation-ui.wide #confrontation-player-info, #confrontation-ui.wide #confrontation-timer-wrap { width: 100%; }
+    #confrontation-ui.wide #confrontation-buttons, #confrontation-ui.wide #conf-help-row { grid-area: buttons; width: 100%; border-left: 0; padding: 0; }
   </style>
 </head>
 <body>
@@ -900,8 +948,8 @@
   <div id="pause-wait-banner" style="display:none;"></div>
   <div id="game-container"></div>
   <div id="sp-bar-wrap">
-    <span class="hud-stat">PT: <span id="sp-value" class="lvl-high">100/100</span><span class="hud-meter"><i id="sp-meter" class="lvl-high"></i></span></span>
-    <span class="hud-stat">STA: <span id="stamina-value" class="lvl-high">100%</span><span class="hud-meter"><i id="stamina-meter" class="lvl-high"></i></span></span>
+    <span class="hud-stat"><b>PT</b><span id="sp-value" class="lvl-high">100/100</span></span>
+    <span class="hud-stat"><b>STA</b><span id="stamina-value" class="lvl-high">100%</span></span>
   </div>
 
   <!-- Result banner (shown after every confrontation resolves) -->

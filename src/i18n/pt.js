@@ -374,4 +374,6 @@ export default {
   "{name} helps you": "{name} te ajuda",
   "{name} helps them": "{name} ajuda eles",
   "{name} (helping)": "{name} (ajuda)",
+  "{name} helps you — pick their move": "{name} te ajuda — escolha a jogada dele",
+  "Move picked — waiting for your rival…": "Jogada escolhida — esperando seu rival…",
 };

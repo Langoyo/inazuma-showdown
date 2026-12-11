@@ -702,7 +702,7 @@ export default class GameScene extends Phaser.Scene {
     // The mouse wheel pans the pitch too, like the scroll keys (see _wheelScroll).
     this.input.on('wheel',(p,_over,dx,dy)=>this._wheelScroll(p,dx,dy));
 
-    document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';});
+    document.getElementById('conf-normal').addEventListener('pointerdown',(e)=>{e.stopPropagation();this.pendingChoice='normal';this._mainPick={key:this._confKey(this.confrontation),choice:'normal'};});
     document.getElementById('conf-collapse').addEventListener('pointerdown',(e)=>{
       e.stopPropagation();
       const panel=document.getElementById('confrontation-ui'), folded=panel.classList.toggle('collapsed');
@@ -720,6 +720,7 @@ export default class GameScene extends Phaser.Scene {
       const btn=e.target.closest('.conf-btn'); if(!btn||btn.disabled) return;
       e.stopPropagation();
       this.pendingChoice={tech:parseInt(btn.dataset.idx,10)};
+      this._mainPick={key:this._confKey(this.confrontation),choice:this.pendingChoice};
     });
     // The helper's move (2 vs 1): its own row of buttons (see _updateConfrontUI).
     document.getElementById('conf-help-row').addEventListener('pointerdown',(e)=>{
@@ -5595,7 +5596,7 @@ export default class GameScene extends Phaser.Scene {
     }
     else this._clientUpdate(time,delta);
 
-    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
+    if(this.matchStarted){ this._updateConfrontUI(this.confrontation,this._hostTime(time)); document.body.classList.toggle('duel-open',document.getElementById('confrontation-ui').style.display==='flex'); this._drawPaths(); this._subPanelTick(); if(!(time-(this._hudLaidAt??-1e9)<HUD_LAYOUT_MS)){ this._hudLaidAt=time; this._layoutHud(); } }
   }
 
   /** Keeps the open team panel in step with the squad: a substitution lands a
@@ -5971,17 +5972,16 @@ export default class GameScene extends Phaser.Scene {
   /** Green from HUD_LEVEL_MID up, orange from HUD_LEVEL_LOW, red below. */
   static _hudLevel(ratio){ return ratio>=HUD_LEVEL_MID?'lvl-high':ratio>=HUD_LEVEL_LOW?'lvl-mid':'lvl-low'; }
   _paintHUD(sp,max,stamina,maxStamina){
-    const meter=(valueId,meterId,ratio,text)=>{
-      const lvl=GameScene._hudLevel(ratio);
-      const v=document.getElementById(valueId), m=document.getElementById(meterId);
-      v.textContent=text; if(v.className!==lvl) v.className=lvl;
-      if(m){ m.style.width=`${Math.round(Math.max(0,Math.min(1,ratio))*100)}%`; if(m.className!==lvl) m.className=lvl; }
+    // Just the numbers now (no bars), coloured by how much is left.
+    const meter=(valueId,ratio,text)=>{
+      const lvl=GameScene._hudLevel(ratio), v=document.getElementById(valueId);
+      if(v.textContent!==text) v.textContent=text; if(v.className!==lvl) v.className=lvl;
     };
     const maxSp=max||100;
-    meter('sp-value','sp-meter',sp/maxSp,`${Math.round(sp)}/${Math.round(maxSp)}`);
+    meter('sp-value',sp/maxSp,`${Math.round(sp)}/${Math.round(maxSp)}`);
     if(stamina==null) return;
     const ratio=stamina/(maxStamina||150);
-    meter('stamina-value','stamina-meter',ratio,`${Math.round(100*ratio)}%`);
+    meter('stamina-value',ratio,`${Math.round(100*ratio)}%`);
   }
 
   /** A banner title/outcome in this screen's language: plain English text,
@@ -6185,14 +6185,26 @@ export default class GameScene extends Phaser.Scene {
     const helpName=(role,id)=>{ const h=id&&this._statsFor(role,id); return h?(h.nickname||h.name):null; };
     const myHelp=helpName(this.role,myHelpId), oppHelp=helpName(oppRole,oppHelpId);
     const helpLine=(myHelp||oppHelp)?`<div class="conf-help">${[myHelp?tr('{name} helps you',{name:myHelp}):null,oppHelp?tr('{name} helps them',{name:oppHelp}):null].filter(Boolean).join(' · ')} — ${myHelp&&oppHelp?'2 vs 2':myHelp?'2 vs 1':'1 vs 2'}</div>`:'';
-    const infoKey=stats?`${myHelp}|${oppHelp}|${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
+    // The drawer goes one player at a time: your own move, then (2 vs 1)
+    // your helper's, each with their picture; then it waits for the rival.
+    const ck=this._confKey(confrontation);
+    const mainPicked=this._mainPick?.key===ck||!!myChoice;
+    const helperStats=isDuel&&myHelpId?this._statsFor(this.role,myHelpId):null;
+    const helperPicked=this._helperPick?.key===ck||!!(amA?confrontation.attackerHelperChoice:confrontation.defenderHelperChoice);
+    const step=!mainPicked?'main':(helperStats&&!helperPicked)?'helper':'done';
+    if(panel.dataset.step!==step) panel.dataset.step=step;
+    if(step==='helper') document.getElementById('confrontation-title').textContent=tr('{name} helps you — pick their move',{name:helperStats.nickname||helperStats.name});
+    if(step==='done') document.getElementById('confrontation-title').textContent=tr('Move picked — waiting for your rival…');
+    const who=step==='helper'?helperStats:stats, whoId=step==='helper'?myHelpId:relId, whoRp=whoId?getPlayerById(whoId):null;
+    const portrait=()=>{ const av=this._avatarFill(whoRp,myCol); return `<span class="sheet-portrait" style="${av.style}">${av.inner}</span>`; };
+    const infoKey=stats?`${step}|${whoId}|${Math.round(who?.sp??0)}|${myHelp}|${oppHelp}|${rp?.name||stats.name}|${Math.round(stats.sp)}|${Math.round(stats.maxSP)}|${stats.element}|${oppStats?.element}|${oppStats?.name}|${myCol}|${oppCol}`:'';
     const info=document.getElementById('confrontation-player-info');
     // Rewritten only when something in it changes (this runs every frame):
     // the wheel's glowing arrow would otherwise restart its animation.
     if(info.dataset.key!==infoKey){
       info.dataset.key=infoKey;
       const matchup=`<div class="conf-matchup">${side(tr('You'),stats)}${this._elementWheel(stats?.element,oppStats?.element,myCol,oppCol,44)}${side(oppStats?.nickname||oppStats?.name||tr('Rival'),oppStats)}</div>`;
-      info.innerHTML=stats?`<b>${rp?.name||stats.name}</b> — PT ${Math.round(stats.sp)}/${Math.round(stats.maxSP)}${matchup}${helpLine}`:'';
+      info.innerHTML=stats?`<div class="sheet-head">${portrait()}<div class="sheet-who"><b>${whoRp?.name||who?.name||''}</b><span class="sheet-pt">PT ${Math.round(who?.sp??0)}/${Math.round(who?.maxSP??0)}</span>${helpLine}</div>${matchup}</div>`:'';
     }
     // One button per technique this player has in the category — a player
     // with more than one of the same kind (see techniquesFor) can pick
@@ -6200,8 +6212,7 @@ export default class GameScene extends Phaser.Scene {
     const techWrap=document.getElementById('conf-tech-list'); techWrap.innerHTML='';
     const techs=stats?techniquesFor(stats,techId):[];
     // A 2x2 grid of choices, the normal action first; more than four go on
-    // pages (◂ ▸). The page is kept per confrontation.
-    const ck=this._confKey(confrontation);
+    // pages (◂ ▸). The page is kept per confrontation (ck, above).
     if(this._techPageKey!==ck){ this._techPageKey=ck; this._techPage=0; }
     const options=['normal',...techs.map((_,i)=>i)];
     const pages=Math.max(1,Math.ceil(options.length/CHOICES_PER_PAGE));
@@ -6221,7 +6232,7 @@ export default class GameScene extends Phaser.Scene {
       if(myChoiceIsTech&&myChoice.tech===idx) btn.classList.add('is-primary');
       techWrap.appendChild(btn);
     });
-    this._renderHelperRow(confrontation,isDuel?this._statsFor(this.role,myHelpId):null,techId);
+    this._renderHelperRow(confrontation,step==='helper'?helperStats:null,techId);
     const rem=Math.max(0,confrontation.deadline-now);
     document.getElementById('confrontation-timer-fill').style.width=`${(rem/CONFRONT_MS)*100}%`;
   }
@@ -6238,9 +6249,18 @@ export default class GameScene extends Phaser.Scene {
     const sb=$('scoreboard'), sbr=shown(sb)?sb.getBoundingClientRect():null;
     let top=sbr?sbr.bottom+GAP:8;
     if(sbr){
-      const badge=$('mode-badge'), room=$('room-ui');
+      const badge=$('mode-badge'), room=$('room-ui'), stats=$('sp-bar-wrap');
       if(badge) badge.style.maxWidth=`${Math.max(40,W-sbr.right-GAP-8)}px`;
-      if(room) room.style.maxWidth=`${Math.max(40,sbr.left-GAP-8)}px`;
+      // The PT/stamina chip in the top-left corner, dropping under the
+      // scoreboard on a screen too narrow for both side by side; the online
+      // room tag goes under the chip.
+      let leftTop=8;
+      if(shown(stats)){
+        stats.style.top='8px';
+        if(stats.getBoundingClientRect().right>sbr.left-GAP) stats.style.top=`${sbr.bottom+GAP}px`;
+        leftTop=stats.getBoundingClientRect().bottom+GAP;
+      }
+      if(room){ room.style.top=`${leftTop}px`; room.style.maxWidth=`${Math.max(40,(leftTop>sbr.bottom?W:sbr.left)-GAP-8)}px`; }
     }
     const topUnderScore=top;
     const banners=['confrontation-result','pause-wait-banner'].map($).filter(Boolean);
@@ -6251,14 +6271,15 @@ export default class GameScene extends Phaser.Scene {
     }
     // What's along the bottom, as [left, right, top] boxes.
     const bottoms=[];
-    for(const el of [$('sp-bar-wrap'),$('sub-button'),$('joy-base'),$('wasd-pad')]) if(shown(el)){ const r=el.getBoundingClientRect(); if(r.width&&r.height) bottoms.push(r); }
+    for(const el of [$('sub-button'),$('joy-base'),$('wasd-pad')]) if(shown(el)&&getComputedStyle(el).visibility!=='hidden'){ const r=el.getBoundingClientRect(); if(r.width&&r.height) bottoms.push(r); }
     const above=(left,right)=>{ let y=H; for(const r of bottoms) if(r.right>left&&r.left<right) y=Math.min(y,r.top); return H-y+GAP; };
     const hint=$('setpiece-hint');
     if(shown(hint)){ const r=hint.getBoundingClientRect(); hint.style.bottom=`${above(r.left,r.right)}px`; }
     const panel=$('confrontation-ui');
     if(shown(panel)){
       const modes=W>=700?[[],['wide'],['wide','tight'],['tight']]:[[],['tight']];
-      const apply=m=>{ panel.classList.toggle('wide',m.includes('wide')); panel.classList.toggle('tight',m.includes('tight')); const r=panel.getBoundingClientRect(); const b=above(r.left,r.right); panel.style.bottom=`${b}px`; return H-b-panel.offsetHeight; };
+      // A drawer along the bottom edge (the pad and Team step aside while it's up).
+      const apply=m=>{ panel.classList.toggle('wide',m.includes('wide')); panel.classList.toggle('tight',m.includes('tight')); panel.style.bottom='0px'; return H-panel.offsetHeight; };
       // The first layout that fits under the banners; failing that, under
       // the scoreboard alone, the banners giving way while you choose;
       // failing that too, whichever layout is shortest.

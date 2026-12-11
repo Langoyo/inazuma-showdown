@@ -4,6 +4,25 @@ Every feature, data source, bug fix and design decision that went into
 this project, roughly in the order it happened. For what the project is
 and how to run it, see [`README.md`](./README.md).
 
+## A duel drawer; PT and stamina in a small top-left chip
+- **PT and stamina** are a small chip in the top-left corner: two lines,
+  numbers only (no bars), still green/orange/red by what's left. On a screen
+  too narrow for it beside the scoreboard it drops under it; the online room
+  tag sits under the chip.
+- **The technique picker is a drawer** that slides up from the bottom edge,
+  full width, with a grab handle and a gold edge.
+  - Inside: the player choosing, with their picture, name and PT; the
+    matchup and element wheel; a slim timer; the 2x2 grid.
+  - **One player at a time:** your own move first; in a 2 vs 1 the drawer
+    then turns to your helper (their picture, "X helps you — pick their
+    move"); then "Move picked — waiting for your rival…".
+  - ▾ folds it down to its title to see the pitch.
+  - While it's up, the camera pad and Team step aside.
+  - On short wide screens the player goes left and the choices right.
+- Tests: `duel-help.spec.js` (the sequential picks) and `hud-layout.spec.js`
+  (no overlaps at either step). `kits.spec.js` now checks the colour of the
+  numbers.
+
 ## A 2x2 choice grid; no HUD overlaps; every duelist's card in the VS screen
 - **Duel choices are a 2x2 grid of equal boxes** (`CHOICES_PER_PAGE`): the
   normal action first, then the techniques. More than four go on pages
